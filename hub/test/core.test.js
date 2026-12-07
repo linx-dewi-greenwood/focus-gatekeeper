@@ -317,6 +317,7 @@ async function step(name, fn) {
     const c = lastCard();
     assert.strictEqual(c.kind, 'summary');
     assert.strictEqual(c.next?.title, '整理参考文献');
+    assert.ok(c.nextUp.some(n => n.title === '整理参考文献'), '小结里带上“下一件事”清单，方便直接挑一件开始');
   });
 
   ext.close();

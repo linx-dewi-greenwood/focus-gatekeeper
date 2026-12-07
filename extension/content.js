@@ -70,6 +70,8 @@
   .list li .full { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: #6b6558; }
   .seg { display: flex; gap: 4px; margin-left: auto; }
   .err:empty { display: none; }
+  details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: '▸ '; } details[open] > summary::before { content: '▾ '; }
   .seg .chip { padding: 3px 10px; font-size: 12px; }
   .stat .v.good { color: #1f6f5c; } .stat .v.bad { color: #c2410c; }
   .bar { height: 3px; background: #1f6f5c; border-radius: 3px; margin-top: 12px; transform-origin: left; }
@@ -78,6 +80,11 @@
   :host([data-mode=card]) .card.inwin { position: fixed; left: 8px; top: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
   :host([data-mode=card]) .card.inwin.modal { width: 460px; border: 2px solid #1f6f5c; }
   :host([data-mode=card]) .card.inwin.side { width: 360px; padding: 16px 18px; }
+  :host([data-mode=card]) .card.inwin { scrollbar-width: none; } /* 窗口跟着卡片大小走，不显示滚动条 */
+  .split { margin-top: 12px; padding-top: 12px; border-top: 1px solid #ebe7dc; }
+  .split .row { margin-top: 10px; flex-wrap: wrap; }
+  .split .row .grow { flex: 1; }
+  .btn.on { border-color: #1f6f5c; color: #1f6f5c; }
   /* 中控角标窗口：贴在屏幕正上方，平时藏在屏幕上沿之外；被唤出时用弹簧曲线滑下来，收起时快速收回（参考 macOS 的动效） */
   :host([data-mode=badge]) .badge { left: 16px; top: 6px; right: auto; bottom: auto; max-width: none;
     transform: translateY(calc(-100% - 12px)); opacity: 0;
@@ -304,6 +311,17 @@
     $layer.replaceChildren();
     if (!silent && MODE === 'card') layout({ type: 'card', visible: false });
   }
+  // 卡片内容变高/变矮后（比如展开小结），让中控按新大小重新摆窗口
+  function relayout(card, modal) {
+    if (MODE !== 'card' || !card.isConnected) return;
+    card.style.maxHeight = 'none';
+    const r = card.getBoundingClientRect();
+    card.style.maxHeight = 'calc(100vh - 16px)';
+    const w = Math.ceil(r.width) + 16, hh = Math.ceil(r.height) + 16;
+    if (card.dataset.size === w + 'x' + hh) return; // 大小没变就不打扰中控，也避免来回触发
+    card.dataset.size = w + 'x' + hh;
+    layout({ type: 'card', visible: true, modal, kind: card.dataset.card, w, h: hh });
+  }
   // onEscape：按 Esc（或 outside=true 时点卡片外面）做什么。每张卡片都必须能被关掉，
   // 这样中控的全屏卡片窗口出任何问题时，用户都不会被困住。
   function mount(card, modal, onEscape = () => clearCard(), outside = false) {
@@ -327,9 +345,16 @@
       // 量出卡片的自然大小再让中控显示窗口；中控会把高度限制在屏幕内，之后卡片在窗口里滚动
       setTimeout(() => {
         if (!card.isConnected) return;
-        const r = card.getBoundingClientRect();
-        card.style.maxHeight = 'calc(100vh - 16px)';
-        layout({ type: 'card', visible: true, modal, kind: card.dataset.card, w: Math.ceil(r.width) + 16, h: Math.ceil(r.height) + 16 });
+        relayout(card, modal);
+        // 卡片内容变了（展开拆分输入框、出现错误提示、展开小结……）：窗口跟着变大变小，不出现滚动条
+        let pending = false;
+        const ro = new ResizeObserver(() => {
+          if (pending) return;
+          pending = true;
+          setTimeout(() => { pending = false; relayout(card, modal); }, 30);
+        });
+        ro.observe(card);
+        cleanup.push(() => ro.disconnect());
       });
     }
   }
@@ -527,8 +552,9 @@
   function focusEndCard(c) {
     const card = h('div', { class: 'card', 'data-card': 'focus-end' });
     const err = h('div', { class: 'err' });
-    const splitIn = h('input', { type: 'text', placeholder: '剩下的部分叫什么？例如：写完 3.3 节' });
-    const minIn = h('input', { type: 'number', min: '1', max: '240', value: String(c.timeboxMin || 25), style: 'width:90px' });
+    const splitIn = h('input', { type: 'text', placeholder: '例如：写完 3.3 节，回车马上开始' });
+    const minIn = h('input', { type: 'number', min: '1', max: '240', value: String(c.timeboxMin || 25), style: 'width:72px' });
+    splitIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); splitAndStart(); } });
     // 拆出来马上开始：结束这一件（不弹小结），直接开始下一件，不用回中控
     const splitAndStart = async () => {
       const t = splitIn.value.trim();
@@ -539,11 +565,15 @@
       if (r2?.error) { err.textContent = r2.error; return; }
       clearIf(card);
     };
-    const splitRow = h('div', { style: 'display:none;margin-top:10px' }, splitIn,
-      h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted' }, '给它'), minIn, h('span', { class: 'muted' }, '分钟')),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', 'data-act': 'split-start', onclick: splitAndStart }, '拆出来，马上开始'),
-        h('button', { class: 'btn', 'data-act': 'split-ok', onclick: () => act('split', splitIn.value)() }, '只记为下一件事')));
+    // 拆分区：名字一行；分钟数和两个按钮同一行，排不下时自动换行（窗口会跟着变高，不出滚动条）
+    const splitRow = h('div', { class: 'split', style: 'display:none' },
+      h('label', { class: 'f', style: 'margin-top:0' }, '剩下的部分叫什么？'),
+      splitIn,
+      h('div', { class: 'row' },
+        h('span', { class: 'muted' }, '给它'), minIn, h('span', { class: 'muted' }, '分钟'),
+        h('span', { class: 'grow' }),
+        h('button', { class: 'btn primary', 'data-act': 'split-start', onclick: splitAndStart }, '马上开始'),
+        h('button', { class: 'btn', 'data-act': 'split-ok', onclick: () => act('split', splitIn.value)() }, '先记下')));
     const act = (action, title) => async () => {
       const res = await send({ type: 'focusAction', action, title });
       if (res?.error) { err.textContent = res.error; return; }
@@ -555,8 +585,13 @@
       c.extra ? h('p', { class: 'muted' }, c.extra) : null,
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', 'data-act': 'done', onclick: act('done') }, '完成了'),
-        c.canExtend ? h('button', { class: 'btn', 'data-act': 'extend', onclick: act('extend') }, `延长 ${c.extendMin} 分钟（仅一次）`) : null,
-        h('button', { class: 'btn', 'data-act': 'split', onclick: () => { splitRow.style.display = 'block'; splitIn.focus(); } }, '剩下的拆成下一件事')
+        c.canExtend ? h('button', { class: 'btn', 'data-act': 'extend', title: '只能延长一次', onclick: act('extend') }, `延长 ${c.extendMin} 分钟`) : null,
+        h('button', { class: 'btn', 'data-act': 'split', onclick: e => {
+          const open = splitRow.style.display === 'none';
+          splitRow.style.display = open ? 'block' : 'none';
+          e.currentTarget.classList.toggle('on', open);
+          if (open) splitIn.focus();
+        } }, '拆成下一件')
       ),
       splitRow, err
     );
@@ -574,13 +609,52 @@
     const drawStats = () => statsEl.replaceChildren(
       stat(b.needed, '必要切换'), stat(b.detour, '突发情况'), stat(b.caught, '拦下的分心', 'good'), stat(b.distracted, '分心', b.distracted ? 'bad' : ''));
     drawStats();
-    add(card, 
-      h('div', { class: 'eyebrow' }, s.outcome === 'split' ? '已拆分，下一件事已记下' : '这件事结束了'),
-      h('h2', {}, s.title),
+    // 延续心流：结束一件事后，先问“下一件事是什么？”，填好就能直接开始，不用打开中控
+    const nextIn = h('input', { type: 'text', placeholder: '写下下一件事，回车开始', value: c.next?.title || '' });
+    const minIn = h('input', { type: 'number', min: '1', max: '240', value: String(s.plannedMin || 25), style: 'width:80px' });
+    const nErr = h('div', { class: 'err' });
+    let nextUpId = c.next?.id || null;
+    nextIn.addEventListener('input', () => { nextUpId = null; chips.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); });
+    const queue = (c.nextUp || []).filter(n => n.id !== c.next?.id).slice(0, 5);
+    const chips = h('div', { class: 'chips', style: 'margin-top:8px' }, queue.map(n => {
+      const chip = h('button', { class: 'chip', title: '从“下一件事”清单里选', onclick: () => {
+        nextIn.value = n.title; nextUpId = n.id;
+        chips.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === chip));
+        nextIn.focus();
+      } }, n.title);
+      return chip;
+    }));
+    const startNext = async () => {
+      const title = nextIn.value.trim();
+      if (!title) { nErr.textContent = '先写下下一件事'; nextIn.focus(); return; }
+      const r = await send({ type: 'startFocus', form: { title, timeboxMin: Number(minIn.value) || s.plannedMin || 25, level: c.level, nextUpId } });
+      if (r?.error) { nErr.textContent = r.error; return; }
+      clearCard();
+    };
+    nextIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); startNext(); } });
+    const nextBox = h('div', { class: 'note', 'data-part': 'next' },
+      h('label', { class: 'f', style: 'margin-top:0' }, '下一件事是什么？'),
+      nextIn,
+      queue.length ? chips : null,
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('span', { class: 'muted' }, '给它'), minIn, h('span', { class: 'muted' }, '分钟'),
+        h('button', { class: 'btn primary', 'data-act': 'start-next', style: 'margin-left:auto', onclick: startNext }, '开始'),
+        h('button', { class: 'btn', 'data-act': 'rest', onclick: () => clearCard() }, '先歇一会')),
+      nErr);
+    // 这次的小结收进折叠区，展开时让窗口跟着长高
+    const details = h('details', { 'data-part': 'recap', style: 'margin-top:10px' },
+      h('summary', { class: 'muted', style: 'cursor:pointer' }, `这次小结 · 用时 ${s.usedMin} 分钟 / 计划 ${s.plannedMin} 分钟`),
       s.swappedFrom ? h('p', { class: 'muted' }, `（由岔路置换而来，原主线：${s.swappedFrom}）`) : null,
-      h('p', { class: 'muted' }, `用时 ${s.usedMin} 分钟 / 计划 ${s.plannedMin} 分钟 · 稍后清单 ${s.laterCount} 条`),
-      statsEl
+      h('p', { class: 'muted' }, `稍后清单 ${s.laterCount} 条`),
+      statsEl);
+    details.addEventListener('toggle', () => relayout(card, true));
+    add(card, 
+      h('div', { class: 'eyebrow' }, s.outcome === 'split' ? '已拆分，下一件事已记下' : '这件事结束了 ✓'),
+      h('h2', {}, s.title),
+      nextBox,
+      details
     );
+    setTimeout(() => { nextIn.focus(); if (nextIn.value) nextIn.select(); }, 80);
     const fmtDur = ms => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} 秒` : `${Math.round(ms / 60000)} 分钟`;
     function reviewItem(e) {
       let v = e.verdict || e.guess;
@@ -609,22 +683,9 @@
       return li;
     }
     if (s.review && s.review.length) {
-      add(card, 
+      add(details, 
         h('label', { class: 'f' }, `这些切换当时没有回答。停留不到 ${s.distractMin || 2} 分钟的预判为必要，超过的预判为分心，点一下可以改正：`),
         h('ul', { class: 'list', 'data-part': 'review' }, s.review.map(reviewItem)));
-    }
-    if (c.next) { // 刚拆出来的下一件事：在这里直接开始，不用回中控
-      const nIn = h('input', { type: 'number', min: '1', max: '240', value: String(s.plannedMin || 25), style: 'width:90px' });
-      const nErr = h('div', { class: 'err' });
-      add(card, h('div', { class: 'note' },
-        h('div', {}, h('b', {}, `下一件：「${c.next.title}」`)),
-        h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted' }, '给它'), nIn, h('span', { class: 'muted' }, '分钟')),
-        h('div', { class: 'actions' }, h('button', { class: 'btn primary', 'data-act': 'start-next', onclick: async () => {
-          const r = await send({ type: 'startFocus', form: { title: c.next.title, timeboxMin: Number(nIn.value) || s.plannedMin || 25, level: c.level, nextUpId: c.next.id } });
-          if (r?.error) { nErr.textContent = r.error; return; }
-          clearCard();
-        } }, '开始')),
-        nErr));
     }
     if (c.parked && c.parked.length) {
       const ul = h('ul', { class: 'list' });
@@ -653,7 +714,6 @@
           h('button', { class: 'btn', onclick: async () => { await send({ type: 'discardSuspended' }); clearCard(); } }, '放弃')),
         err));
     }
-    add(card, h('div', { class: 'actions' }, h('button', { class: 'btn', 'data-act': 'close', onclick: () => clearCard() }, '关闭')));
     mount(card, true, () => clearCard(), true);
   }
 

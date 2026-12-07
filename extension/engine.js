@@ -427,13 +427,13 @@
         s.history.unshift({ ...summary, review: undefined, switches: f.switches || [] });
         s.history = s.history.slice(0, 30);
         s.focus = null;
-        return { ok: true, ids, summary, next, level: f.level, parked: s.parked, suspended: s.suspended.at(-1) || null };
+        return { ok: true, ids, summary, next, nextUp: s.nextUp.slice(), level: f.level, parked: s.parked, suspended: s.suspended.at(-1) || null };
       });
       if (!r.ok) return r;
       io.clear('focus');
       r.ids.forEach(id => io.clear('detour:' + id));
       if (action !== 'abandon' && !opts?.quiet) {
-        await io.show({ kind: 'summary', level: r.level, summary: r.summary, next: r.next, parked: r.parked, suspended: r.suspended }, null);
+        await io.show({ kind: 'summary', level: r.level, summary: r.summary, next: r.next, nextUp: r.nextUp, parked: r.parked, suspended: r.suspended }, null);
       }
       return { ok: true, summary: r.summary, next: r.next, level: r.level };
     }
