@@ -12,7 +12,13 @@ const { IGNORED_APPS } = require('../../extension/engine.js');
 const BACKGROUND = process.argv.includes('--background');
 
 const ROOT = path.join(__dirname, '..');
-const ICON = path.join(ROOT, '..', 'extension', 'icons', 'icon48.png');
+// 扩展文件夹：开发时是 Focus\extension；安装版里是 resources\extension（两种情况都在 ROOT 的上一级）
+const EXT_DIR = path.join(ROOT, '..', 'extension');
+const ICON = path.join(EXT_DIR, 'icons', 'icon48.png');
+// 开机自启：开发时要把 hub 目录传给 electron.exe；安装版直接运行 FocusHub.exe（注册表里的名字固定为 YiShiYiBi，卸载时据此清理）
+const loginOpts = () => (app.isPackaged
+  ? { path: process.execPath, args: ['--background'], name: 'YiShiYiBi' }
+  : { path: process.execPath, args: [app.getAppPath()] });
 // 日志：同时打印到命令行和 %APPDATA%\focus-hub\hub.log（出问题时把这个文件发出来）
 let logFile = null;
 function log(...a) {
@@ -27,9 +33,9 @@ function log(...a) {
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-let core, watcher, tray, panelWin, cardWin, badgeWin;
+let core, watcher, tray, panelWin, cardWin, badgeWin, setupWin;
 let quitting = false;
-const ownWindows = () => [panelWin, cardWin, badgeWin].filter(w => w && !w.isDestroyed());
+const ownWindows = () => [panelWin, cardWin, badgeWin, setupWin].filter(w => w && !w.isDestroyed());
 
 function hwndOf(win) {
   try {
@@ -185,24 +191,58 @@ ipcMain.on('hub:layout', (e, info) => {
   }
 });
 
+/* ---------- 首次使用：引导安装浏览器扩展 ---------- */
+// 扩展没上架商店，朋友需要用“开发者模式 → 加载解压缩的扩展”装一次。这个小窗口把步骤和按钮放在一起，
+// 并实时显示扩展是否已经连上中控。扩展第一次连上后记下来，以后启动不再自动弹出。
+const setupFlag = () => path.join(app.getPath('userData'), 'setup.json');
+function setupDone() { try { return !!JSON.parse(fs.readFileSync(setupFlag(), 'utf8')).extSeen; } catch { return false; } }
+function markSetupDone() { try { fs.writeFileSync(setupFlag(), JSON.stringify({ extSeen: true, at: new Date().toISOString() })); } catch {} }
+function showSetup() {
+  if (setupWin && !setupWin.isDestroyed()) { setupWin.show(); setupWin.focus(); return; }
+  setupWin = makeWindow('setup.html', { width: 560, height: 640, minWidth: 460, title: '一事一毕 · 安装浏览器扩展', autoHideMenuBar: true, backgroundColor: '#fbfaf6' });
+  setupWin.once('ready-to-show', () => setupWin.show());
+  setupWin.on('closed', () => { setupWin = null; });
+}
+function openBrowserExtPage(which) {
+  const { spawn } = require('child_process');
+  const [exe, url] = which === 'chrome' ? ['chrome', 'chrome://extensions/'] : ['msedge', 'edge://extensions/'];
+  // start 能通过“App Paths”找到 msedge / chrome，不需要知道它们装在哪
+  const p = spawn('cmd.exe', ['/d', '/c', `start "" ${exe} ${url}`], { windowsHide: true, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' });
+  p.on('error', e => log('打开浏览器扩展页失败', which, e.message));
+  p.unref();
+}
+ipcMain.handle('hub:setup', (_e, cmd) => {
+  if (cmd === 'status') {
+    const browsers = core ? core.status().browsers : [];
+    if (browsers.length) markSetupDone();
+    return { extDir: EXT_DIR, browsers };
+  }
+  if (cmd === 'openFolder') return shell.openPath(EXT_DIR);
+  if (cmd === 'copyPath') { require('electron').clipboard.writeText(EXT_DIR); return true; }
+  if (cmd === 'edge' || cmd === 'chrome') { openBrowserExtPage(cmd); return true; }
+  if (cmd === 'close') { setupWin?.close(); return true; }
+  return null;
+});
+
 /* ---------- 托盘 ---------- */
 function refreshTray(s) {
   if (!tray) return;
   const line = s?.focus ? (s.detours?.at(-1) || s.focus) : null;
   tray.setToolTip(line ? `一事一毕 · ${s.detours.length ? '岔路' : '主线'}：${line.title}` : '一事一毕 · 没有进行中的事');
-  const login = app.getLoginItemSettings({ path: process.execPath, args: [app.getAppPath()] }).openAtLogin;
+  const login = app.getLoginItemSettings(loginOpts()).openAtLogin;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开控制面板', click: showPanel },
     { label: '我被打断了（Alt+B）', enabled: !!s?.focus, click: () => core.handleUi({ type: 'openDetourForm' }) },
     { label: '岔路完成，回去', enabled: !!s?.detours?.length, click: () => core.handleUi({ type: 'endDetour', outcome: 'done' }) },
     { label: '关闭当前卡片（Alt+Shift+B）', click: hideCards },
+    { label: '安装浏览器扩展…', click: showSetup },
     { label: '打开日志', click: () => shell.openPath(logFile) },
     { type: 'separator' },
     { label: `浏览器扩展：${core.status().browsers.length ? '已连接 ' + core.status().browsers.join('、') : '未连接'}`, enabled: false },
     { label: `前台窗口检测：${watcher?.supported ? '运行中' : '不支持此系统'}`, enabled: false },
     {
       label: '开机自动启动', type: 'checkbox', checked: login,
-      click: item => app.setLoginItemSettings({ openAtLogin: item.checked, path: process.execPath, args: [app.getAppPath()] })
+      click: item => app.setLoginItemSettings({ ...loginOpts(), openAtLogin: item.checked })
     },
     { type: 'separator' },
     { label: '退出中控', click: () => { quitting = true; app.quit(); } }
@@ -267,9 +307,12 @@ app.whenReady().then(() => {
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { if (badge.visible) placeBadge(); });
 
   global.__focusHub = { core, panelWin, cardWin, badgeWin }; // 调试用：在开发者工具/测试脚本里可以访问
-  registerNativeHost({ hubDir: ROOT, dataDir: app.getPath('userData'), log }).catch(e => log('登记自动启动出错', e));
+  // 安装版的 native-host.bat 在 resources 目录（app.asar 里的文件浏览器运行不了）
+  registerNativeHost({ hubDir: app.isPackaged ? process.resourcesPath : ROOT, dataDir: app.getPath('userData'), log }).catch(e => log('登记自动启动出错', e));
   if (!process.env.FOCUS_HUB_HIDDEN && !BACKGROUND) showPanel();
   if (BACKGROUND) log('由浏览器扩展自动启动');
+  // 从没连上过浏览器扩展：等几秒（扩展可能正在连），还没连上就弹出安装引导
+  if (!BACKGROUND && !setupDone()) setTimeout(() => { if (!core.status().browsers.length) showSetup(); else markSetupDone(); }, 4000);
   log('中控已启动，状态文件：', path.join(app.getPath('userData'), 'state.json'));
 });
 

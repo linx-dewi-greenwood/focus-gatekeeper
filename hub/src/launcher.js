@@ -8,8 +8,12 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const PORT = Number(process.env.FOCUS_HUB_PORT) || 47321;
-const HUB_DIR = path.join(__dirname, '..');
-const ELECTRON = process.execPath; // 就是 hub\node_modules\electron\dist\electron.exe
+// 开发时：本文件在 hub\src\，ELECTRON 是 hub\node_modules\electron\dist\electron.exe，要把 hub 目录作为参数传给它。
+// 安装版：本文件在 resources\app.asar.unpacked\src\，ELECTRON 就是安装目录里的 FocusHub.exe，直接运行即可。
+const PACKAGED = /app\.asar\.unpacked/.test(__dirname) || process.env.FOCUS_LAUNCH_PACKAGED === '1';
+const ELECTRON = process.execPath;
+const HUB_DIR = PACKAGED ? path.dirname(ELECTRON) : path.join(__dirname, '..');
+const HUB_ARGS = PACKAGED ? ['--background'] : [HUB_DIR, '--background'];
 
 function readMessage(timeoutMs = 2000) {
   return new Promise(resolve => {
@@ -49,7 +53,7 @@ function portOpen() {
 // 由系统服务创建的进程不属于浏览器，浏览器关掉也不会被一起关掉。
 function launchHub() {
   const q = s => s.replace(/'/g, "''");
-  const cmdLine = `"${ELECTRON}" "${HUB_DIR}" --background`;
+  const cmdLine = [ELECTRON, ...HUB_ARGS].map(a => a.startsWith('--') ? a : `"${a}"`).join(' ');
   const ps = `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${q(cmdLine)}'; CurrentDirectory = '${q(HUB_DIR)}' }; exit $r.ReturnValue`;
   if (process.env.FOCUS_LAUNCH_DRY) return Promise.resolve({ dry: true, cmdLine, ps });
   return new Promise(resolve => {
@@ -60,7 +64,7 @@ function launchHub() {
       // 退路：直接启动（浏览器关闭时可能会被一起关掉，但至少能用）
       const env = { ...process.env };
       delete env.ELECTRON_RUN_AS_NODE;
-      const p = spawn(ELECTRON, [HUB_DIR, '--background'], { cwd: HUB_DIR, env, detached: true, stdio: 'ignore', windowsHide: false });
+      const p = spawn(ELECTRON, HUB_ARGS, { cwd: HUB_DIR, env, detached: true, stdio: 'ignore', windowsHide: false });
       p.unref();
       resolve({ via: 'spawn', wmiCode: code });
     });

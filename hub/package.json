@@ -7,15 +7,55 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/core.test.js && node test/launcher.test.js"
+    "test": "node test/core.test.js && node test/launcher.test.js",
+    "dist": "electron-builder --win zip && node build/make-setup.js"
   },
   "dependencies": {
     "ws": "8.22.0"
   },
   "devDependencies": {
-    "electron": "44.9.3"
+    "electron": "44.9.3",
+    "electron-builder": "26.18.0"
   },
   "allowScripts": {
     "electron@44.9.3": true
+  },
+  "build": {
+    "appId": "com.focusgatekeeper.hub",
+    "productName": "一事一毕中控",
+    "executableName": "FocusHub",
+    "artifactName": "YiShiYiBi-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**",
+      "ui/**",
+      "package.json",
+      "!**/*.test.js"
+    ],
+    "asarUnpack": [
+      "src/launcher.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../extension",
+        "to": "extension",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/native-host.bat",
+        "to": "native-host.bat"
+      }
+    ],
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "icon": "build/icon.ico"
+    }
   }
 }

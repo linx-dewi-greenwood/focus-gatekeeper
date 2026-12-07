@@ -13,10 +13,10 @@ async function step(name, fn) {
   catch (e) { console.log('FAIL', name, '\n  ', e.message); process.exitCode = 1; }
 }
 
-function callLauncher(msg) {
+function callLauncher(msg, extraEnv = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'launcher.js')], {
-      env: { ...process.env, FOCUS_HUB_PORT: String(PORT), FOCUS_LAUNCH_DRY: '1' }
+      env: { ...process.env, FOCUS_HUB_PORT: String(PORT), FOCUS_LAUNCH_DRY: '1', ...extraEnv }
     });
     let out = Buffer.alloc(0);
     p.stdout.on('data', d => { out = Buffer.concat([out, d]); });
@@ -40,6 +40,12 @@ function callLauncher(msg) {
     assert.ok(r.launched?.dry, JSON.stringify(r));
     assert.ok(r.launched.cmdLine.includes('--background'));
     assert.ok(r.launched.ps.includes('Win32_Process'));
+  });
+
+  await step('安装版 → 直接运行 FocusHub.exe --background，不再传 hub 目录', async () => {
+    const r = await callLauncher({ cmd: 'launch' }, { FOCUS_LAUNCH_PACKAGED: '1' });
+    assert.ok(r.launched?.dry, JSON.stringify(r));
+    assert.strictEqual(r.launched.cmdLine, `"${process.execPath}" --background`);
   });
 
   await step('中控已在运行 → 不再重复启动', async () => {
