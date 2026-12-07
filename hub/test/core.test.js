@@ -298,6 +298,27 @@ async function step(name, fn) {
     assert.deepStrictEqual(core.status().browsers, ['chrome']);
   });
 
+  await step('时间到拆分 → 不弹小结、马上开始下一件（灵动岛 / 卡片上直接开始）', async () => {
+    if (!(await S()).focus) await core.handleUi({ type: 'startFocus', form: { title: '写初稿', timeboxMin: 30, level: 1 } });
+    const n = cards.length;
+    const r = await core.handleUi({ type: 'focusAction', action: 'split', title: '写完 3.3 节', quiet: true });
+    assert.ok(r.ok && r.next?.title === '写完 3.3 节', JSON.stringify(r));
+    assert.ok(!cards.slice(n).some(c => c.kind === 'summary'), 'quiet 时不应弹小结');
+    const r2 = await core.handleUi({ type: 'startFocus', form: { title: r.next.title, timeboxMin: 20, level: r.level, nextUpId: r.next.id } });
+    assert.ok(r2.ok, JSON.stringify(r2));
+    const s = await S();
+    assert.strictEqual(s.focus.title, '写完 3.3 节');
+    assert.ok(!s.nextUp.some(x => x.id === r.next.id), '已开始的事应从“下一件事”里移除');
+  });
+
+  await step('不带 quiet 拆分 → 小结里带上下一件事，可直接开始', async () => {
+    win('WINWORD', 1); await sleep(900); // 小结发给中控自己的卡片窗口（不是浏览器）
+    await core.handleUi({ type: 'focusAction', action: 'split', title: '整理参考文献' });
+    const c = lastCard();
+    assert.strictEqual(c.kind, 'summary');
+    assert.strictEqual(c.next?.title, '整理参考文献');
+  });
+
   ext.close();
   core.close();
   console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

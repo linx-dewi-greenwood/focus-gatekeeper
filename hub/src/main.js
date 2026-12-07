@@ -6,6 +6,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, screen, globalShortcut, nativeI
 const { createCore } = require('./core');
 const { startWatcher } = require('./watcher');
 const { registerNativeHost } = require('./native-host');
+const { IGNORED_APPS } = require('../../extension/engine.js');
 
 // --background：由浏览器扩展自动拉起时带上，启动后不弹出控制面板
 const BACKGROUND = process.argv.includes('--background');
@@ -68,7 +69,67 @@ function createWindows() {
     fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, focusable: false, width: 420, height: 48
   });
   badgeWin.setAlwaysOnTop(true, 'screen-saver');
+  badgeWin.setIgnoreMouseEvents(true, { forward: true }); // 平时藏着，鼠标直接穿过去
   badgeWin.on('close', e => { if (!quitting) { e.preventDefault(); badgeWin.hide(); } });
+}
+
+/* ---------- 顶部角标：平时藏在屏幕上沿，鼠标碰到上沿或到了倒计时节点时滑下来 ---------- */
+const EDGE_ZONE = 80;    // 角标左右各多出多少像素也算“碰到上沿”
+const EDGE_DWELL = 90;   // 鼠标在上沿停留多久才唤出（毫秒），避免点浏览器标签时误触
+const LEAVE_DELAY = 350; // 鼠标离开角标多久后收起（毫秒）
+const SWITCH_PEEK_MS = 2500; // 切到别的窗口时，灵动岛露出来提醒一下当前在做什么
+const badge = { visible: false, w: 0, h: 0, hover: false, peekUntil: 0, shown: false, dwellAt: 0, leaveAt: 0, timer: null, intro: false, lastHwnd: null };
+
+function badgeDisplay() { return screen.getPrimaryDisplay(); }
+function placeBadge() {
+  const wa = badgeDisplay().workArea;
+  badgeWin.setBounds({ x: Math.round(wa.x + (wa.width - badge.w) / 2), y: wa.y, width: badge.w, height: badge.h });
+}
+function setBadgeShown(shown) {
+  if (shown === badge.shown) return;
+  badge.shown = shown;
+  badgeWin.setIgnoreMouseEvents(!shown, { forward: true });
+  // intro：开始一件事时的出场，以及之后第一次收起（缩成一粒收进顶端）
+  badgeWin.webContents.send('hub:badgeReveal', { shown, intro: badge.intro });
+  if (!shown) badge.intro = false;
+}
+function pollBadge() {
+  if (!badge.visible || badgeWin.isDestroyed()) return;
+  const now = Date.now();
+  const p = screen.getCursorScreenPoint();
+  const d = badgeDisplay(), b = badgeWin.getBounds();
+  const atEdge = p.y <= d.bounds.y + 1 && p.x >= b.x - EDGE_ZONE && p.x <= b.x + b.width + EDGE_ZONE;
+  const inside = p.x >= b.x - 8 && p.x <= b.x + b.width + 8 && p.y >= b.y - 2 && p.y <= b.y + b.height + 8;
+  if (!badge.hover) {
+    if (atEdge) { badge.dwellAt ||= now; if (now - badge.dwellAt >= EDGE_DWELL) badge.hover = true; }
+    else badge.dwellAt = 0;
+    if (badge.shown && inside) { badge.hover = true; badge.intro = false; } // 弹出提示时鼠标移上去：保持展开
+    badge.leaveAt = 0;
+  } else if (atEdge || inside) badge.leaveAt = 0;
+  else {
+    badge.leaveAt ||= now;
+    if (now - badge.leaveAt >= LEAVE_DELAY) { badge.hover = false; badge.dwellAt = 0; }
+  }
+  setBadgeShown(badge.hover || now < badge.peekUntil);
+}
+// 切到一个新的窗口（不是中控自己的、也不是任务栏/开始菜单这类）：灵动岛弹下来提醒一下
+function peekOnSwitch(w) {
+  if (!badge.visible || w.self || !w.hwnd) return;
+  const hwnd = String(w.hwnd);
+  if (hwnd === badge.lastHwnd) return; // 同一个窗口只是标题变了
+  badge.lastHwnd = hwnd;
+  const app = String(w.app || '').toLowerCase().replace(/\.exe$/, '');
+  if (!app || IGNORED_APPS.includes(app)) return;
+  badge.peekUntil = Math.max(badge.peekUntil, Date.now() + SWITCH_PEEK_MS);
+  pollBadge();
+}
+function startBadgePolling() {
+  if (!badge.timer) badge.timer = setInterval(pollBadge, 50);
+}
+function stopBadgePolling() {
+  clearInterval(badge.timer); badge.timer = null;
+  Object.assign(badge, { hover: false, peekUntil: 0, dwellAt: 0, leaveAt: 0, intro: false });
+  setBadgeShown(false);
 }
 
 // 强制关闭当前卡片（Alt+Shift+B / 托盘菜单）：任何情况下都能把盖住屏幕的卡片窗口收起来
@@ -100,15 +161,27 @@ ipcMain.on('hub:layout', (e, info) => {
       cardWin.focus();
       log('卡片显示（中间）', info.kind, b);
     } else {          // 提示类卡片：右下角，不抢焦点
-      const b = { x: wa.x + wa.width - w - 8, y: wa.y + wa.height - h - 56, width: w, height: h };
+      const b = { x: wa.x + wa.width - w - 8, y: wa.y + wa.height - h - 8, width: w, height: h }; // 角标已移到屏幕上方，不用再给它让位
       cardWin.setBounds(b);
       cardWin.showInactive();
       log('卡片显示（角落）', info.kind, b);
     }
   } else if (e.sender === badgeWin.webContents && info.type === 'badge') {
-    if (!info.visible) { badgeWin.hide(); return; }
-    badgeWin.setBounds({ x: wa.x + wa.width - info.w - 8, y: wa.y + wa.height - info.h - 8, width: info.w, height: info.h });
-    badgeWin.showInactive();
+    if (!info.visible) { badge.visible = false; stopBadgePolling(); badgeWin.hide(); return; }
+    const first = !badge.visible;
+    Object.assign(badge, { visible: true, w: Math.round(info.w), h: Math.round(info.h) });
+    placeBadge();
+    if (first) {
+      badgeWin.showInactive();
+      startBadgePolling();
+      badge.intro = true;
+      badge.peekUntil = Date.now() + 2200; // 刚开始一件事：出场，停 2 秒左右，再收进屏幕顶端
+      pollBadge();
+    }
+  } else if (e.sender === badgeWin.webContents && info.type === 'badgePeek') {
+    badge.peekUntil = Math.max(badge.peekUntil, Date.now() + (Number(info.ms) || 5000));
+    log('角标节点提示');
+    pollBadge();
   }
 });
 
@@ -148,6 +221,7 @@ app.whenReady().then(() => {
       const self = w.pid === process.pid || ownWindows().some(x => hwndOf(x) === String(w.hwnd));
       log('前台', self ? '(中控自己)' : w.app, w.hwnd); // 只记进程名，不记窗口标题
       core?.onForeground({ ...w, self });
+      peekOnSwitch({ ...w, self });
     }
   });
 
@@ -188,6 +262,9 @@ app.whenReady().then(() => {
     if (online && !now) core.onOffline();
     online = now;
   }, 5000);
+
+  // 换分辨率、插拔显示器、任务栏挪位置：重新把角标摆到主屏正上方
+  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { if (badge.visible) placeBadge(); });
 
   global.__focusHub = { core, panelWin, cardWin, badgeWin }; // 调试用：在开发者工具/测试脚本里可以访问
   registerNativeHost({ hubDir: ROOT, dataDir: app.getPath('userData'), log }).catch(e => log('登记自动启动出错', e));

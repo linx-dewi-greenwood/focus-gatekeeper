@@ -357,7 +357,7 @@ async function handle(msg, sender) {
     }
     case 'endDetour': return engine().endDetour(msg.outcome || 'done');
     case 'extendDetour': return engine().extendDetour();
-    case 'focusAction': return engine().focusAction(msg.action, msg.title);
+    case 'focusAction': return engine().focusAction(msg.action, msg.title, { quiet: !!msg.quiet });
     case 'restore': return engine().restore(msg.timeboxMin);
     case 'discardSuspended': return engine().discardSuspended();
     case 'pause': return engine().pause();

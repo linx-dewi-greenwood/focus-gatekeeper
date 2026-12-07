@@ -34,6 +34,7 @@
     window.__focusShieldMode = mode;
     window.__focusShieldLayout = info => B.layout(info);
   }
+  if (mode === 'badge') B.onReveal(r => window.__focusShieldOnReveal?.(r)); // 角标滑出/收起
 
   // 控制面板：只有“结构”变化（开始/结束、岔路增减、清单增减）时才重新渲染，避免打字时被刷掉
   let sig = null;

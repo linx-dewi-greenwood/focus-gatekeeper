@@ -330,7 +330,7 @@
       const f = s.focus;
       await io.show({
         kind: 'focus-end', level: f.level, title: f.title, extra,
-        canExtend: !f.extended, extendMin: Math.max(1, Math.ceil(f.timeboxMin / 2)),
+        canExtend: !f.extended, extendMin: Math.max(1, Math.ceil(f.timeboxMin / 2)), timeboxMin: f.timeboxMin,
         elapsedMin: Math.round((now() - f.startedAt) / 60000)
       }, null);
     }
@@ -394,7 +394,8 @@
       }, null);
     }
 
-    async function focusAction(action, title) {
+    // opts.quiet：不弹收尾小结（拆分后马上开始下一件时用）
+    async function focusAction(action, title, opts = {}) {
       if (action === 'extend') {
         const r = await update(s => {
           if (!s.focus || s.focus.extended) return { error: '只能延长一次' };
@@ -410,7 +411,8 @@
       const r = await update(s => {
         const f = s.focus;
         if (!f) return { error: '没有进行中的主线' };
-        if (action === 'split' && title && String(title).trim()) s.nextUp.push({ id: uid(), title: String(title).trim() });
+        let next = null;
+        if (action === 'split' && title && String(title).trim()) s.nextUp.push(next = { id: uid(), title: String(title).trim() });
         const ids = s.detours.map(d => d.id);
         for (const d of s.detours) parkDetour(s, d);
         s.detours = [];
@@ -425,15 +427,15 @@
         s.history.unshift({ ...summary, review: undefined, switches: f.switches || [] });
         s.history = s.history.slice(0, 30);
         s.focus = null;
-        return { ok: true, ids, summary, level: f.level, parked: s.parked, suspended: s.suspended.at(-1) || null };
+        return { ok: true, ids, summary, next, level: f.level, parked: s.parked, suspended: s.suspended.at(-1) || null };
       });
       if (!r.ok) return r;
       io.clear('focus');
       r.ids.forEach(id => io.clear('detour:' + id));
-      if (action !== 'abandon') {
-        await io.show({ kind: 'summary', level: r.level, summary: r.summary, parked: r.parked, suspended: r.suspended }, null);
+      if (action !== 'abandon' && !opts?.quiet) {
+        await io.show({ kind: 'summary', level: r.level, summary: r.summary, next: r.next, parked: r.parked, suspended: r.suspended }, null);
       }
-      return { ok: true, summary: r.summary };
+      return { ok: true, summary: r.summary, next: r.next, level: r.level };
     }
 
     async function restore(timeboxMin) {

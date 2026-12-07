@@ -78,7 +78,38 @@
   :host([data-mode=card]) .card.inwin { position: fixed; left: 8px; top: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
   :host([data-mode=card]) .card.inwin.modal { width: 460px; border: 2px solid #1f6f5c; }
   :host([data-mode=card]) .card.inwin.side { width: 360px; padding: 16px 18px; }
-  :host([data-mode=badge]) .badge { right: 6px; bottom: 6px; max-width: none; }
+  /* 中控角标窗口：贴在屏幕正上方，平时藏在屏幕上沿之外；被唤出时用弹簧曲线滑下来，收起时快速收回（参考 macOS 的动效） */
+  :host([data-mode=badge]) .badge { left: 16px; top: 6px; right: auto; bottom: auto; max-width: none;
+    transform: translateY(calc(-100% - 12px)); opacity: 0;
+    transition: transform .26s cubic-bezier(.4, 0, 1, 1), opacity .2s ease-in .06s; }
+  :host([data-mode=badge]) .badge.shown { transform: none; opacity: 1;
+    transition: transform .62s linear(0, 0.024, 0.0856, 0.1714, 0.2705, 0.3747, 0.4777, 0.5753, 0.6645, 0.7436, 0.812, 0.8695, 0.9166, 0.9541, 0.9831, 1.0046, 1.0198, 1.0298, 1.0356, 1.0381, 1.0382, 1.0365, 1.0336, 1.0301, 1.0261, 1.0221, 1.0182, 1.0146, 1.0114, 1.0085, 1.0061, 1.0041, 1.0025, 1.0012, 1.0002, 0.9995, 0.999, 0.9987, 0.9986, 0.9985, 1),
+      opacity .18s ease-out; }
+  .badge .hint { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fde68a; white-space: nowrap; }
+  .badge .hint:empty { display: none; }
+  .badge.peek { color: #fff; padding: 8px 16px; font-size: 14px; gap: 6px; }
+  .badge.peek .time { color: #fff; font-size: 15px; }
+  /* 开始一件事时：灵动岛从上沿冒出一粒，横向舒展成整条，停一下，再收成一粒缩回屏幕顶端。
+     形状变化用 clip-path 的圆角裁切（round 999px 永远是半圆头），不缩放元素，所以两端不会变方、文字也不会糊 */
+  :host([data-mode=badge]) .badge.shown.intro { animation: island-in .95s both; }
+  :host([data-mode=badge]) .badge.intro > * { animation: island-fade-in .3s ease-out .42s both; }
+  :host([data-mode=badge]) .badge.tuck { animation: island-tuck .8s both; }
+  :host([data-mode=badge]) .badge.tuck > * { animation: island-fade-out .18s ease-in both; }
+  @keyframes island-in {
+    0%   { transform: translateY(calc(-100% - 12px)); clip-path: inset(8% calc(50% - 60px) round 999px); opacity: 1; animation-timing-function: cubic-bezier(.3, 1.3, .5, 1); }
+    35%  { transform: translateY(0); clip-path: inset(0 calc(50% - 64px) round 999px); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+    100% { transform: translateY(0); clip-path: inset(0 0 round 999px); opacity: 1; }
+  }
+  @keyframes island-tuck {
+    0%   { transform: translateY(0); clip-path: inset(0 0 round 999px); opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+    50%  { transform: translateY(0); clip-path: inset(8% calc(50% - 60px) round 999px); opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+    100% { transform: translateY(calc(-100% - 12px)); clip-path: inset(8% calc(50% - 60px) round 999px); opacity: 1; }
+  }
+  @keyframes island-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes island-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  .badge button.done { background: #1f6f5c; }
+  .badge button.done:hover { background: #26876f; }
+  .badge button.done.confirm { background: #f4f1ea; color: #1d2321; }
   `;
 
   const hostEl = document.createElement('div');
@@ -129,43 +160,74 @@
   const currentLine = () => state?.detours?.at(-1) || state?.focus;
 
   /* ---------- 角标 ---------- */
-  let $time = null;
+  let $time = null, $hint = null;
+  let revealed = false;          // 中控说角标现在该不该露出来
+  let hint = { text: '', until: 0 }; // 倒计时节点提示（还剩 80% / 50% / 20%）
+  const showClass = () => (revealed ? ' shown' : '');
   function renderBadge() {
     $badge.replaceChildren();
-    $time = null;
-    if (MODE === 'card') return;
+    $time = null; $hint = null;
+    // 角标只画在中控的桌面角标窗口里（任何应用都看得到）。网页里不再画，免得和中控的角标叠在一起
+    if (MODE !== 'badge') return;
     if (!state || !state.focus) { if (MODE === 'badge') layout({ type: 'badge', visible: false }); return; }
     const f = state.focus, ds = state.detours || [];
     const line = currentLine();
     const onDetour = ds.length > 0;
+    if (hint.until > Date.now()) { // 倒计时节点：只单独显示剩余时间（白字），不带主线、事项和按钮
+      $time = h('span', { class: 'time' });
+      $badge.append(h('div', { class: 'badge peek' + (onDetour ? ' detour' : '') + showClass() }, h('span', {}, '还剩'), $time));
+      tick();
+      reportBadge();
+      return;
+    }
     if (ui.collapsed) {
       $time = h('span', { class: 'time' });
-      $badge.append(h('div', { class: 'badge mini' + (onDetour ? ' detour' : ''), title: '展开', onclick: () => setUi({ collapsed: false }) }, $time));
+      $hint = h('span', { class: 'hint' });
+      $badge.append(h('div', { class: 'badge mini' + (onDetour ? ' detour' : '') + showClass(), title: '展开', onclick: () => setUi({ collapsed: false }) }, $hint, $time));
       tick();
       reportBadge();
       return;
     }
     $time = h('span', { class: 'time' });
+    $hint = h('span', { class: 'hint' });
     const kids = [
       h('span', { class: 'tag' }, onDetour ? `岔路 ${ds.length}/3` : '主线'),
       h('span', { class: 'ttl', title: line.title }, line.title),
       onDetour ? h('span', { class: 'sub', title: f.title }, '← ' + (ds.length > 1 ? ds.at(-2).title : f.title)) : null,
+      $hint,
       $time,
       h('button', { onclick: () => (MODE === 'badge' ? send({ type: 'openDetourForm' }) : detourForm({ lineTitle: line.title })) }, '被打断'),
       onDetour ? h('button', { onclick: () => send({ type: 'endDetour', outcome: 'done' }) }, '岔路完成') : null,
+      !onDetour && MODE === 'badge' ? doneButton() : null,
       h('button', { title: '收起', onclick: () => setUi({ collapsed: true }) }, '–')
     ];
-    $badge.append(h('div', { class: 'badge' + (onDetour ? ' detour' : '') }, kids));
+    $badge.append(h('div', { class: 'badge' + (onDetour ? ' detour' : '') + showClass() }, kids));
     tick();
     reportBadge();
+  }
+  // 灵动岛上的“完成”：点一下变成“确认完成？”，3 秒内再点一下才真的结束，防止误触
+  function doneButton() {
+    let armed = null;
+    const b = h('button', { class: 'done', title: '这件事做完了', onclick: async () => {
+      if (!armed) {
+        b.textContent = '确认完成？'; b.classList.add('confirm');
+        armed = setTimeout(() => { armed = null; b.textContent = '完成'; b.classList.remove('confirm'); }, 3000);
+        reportBadge();
+        return;
+      }
+      clearTimeout(armed); armed = null;
+      b.disabled = true;
+      await send({ type: 'focusAction', action: 'done' });
+    } }, '完成');
+    return b;
   }
   function reportBadge() {
     if (MODE !== 'badge') return;
     setTimeout(() => { // 隐藏的窗口里 requestAnimationFrame 不触发，用 setTimeout
       const el = $badge.firstElementChild;
       if (!el) return;
-      const r = el.getBoundingClientRect();
-      layout({ type: 'badge', visible: true, w: Math.ceil(r.width) + 12, h: Math.ceil(r.height) + 12 });
+      // 用 offsetWidth/Height（不受滑入滑出的 transform 影响）；左右各留 16px、下方留 16px 给阴影和弹簧的回弹
+      layout({ type: 'badge', visible: true, w: el.offsetWidth + 32, h: el.offsetHeight + 22 });
     });
   }
   function tick() {
@@ -174,7 +236,45 @@
     $time.textContent = fmt(left);
     $time.classList.toggle('over', left < 0);
     if (state.focus.pauseUntil > Date.now()) $time.textContent += ' · 暂停中';
+    checkMarks();
+    if ($hint) $hint.textContent = hint.until > Date.now() ? hint.text : '';
   }
+  // 倒计时走到“还剩 80% / 50% / 20%”时，让中控把角标短暂弹出来提示一下
+  const MARKS = [0.8, 0.5, 0.2];
+  const PEEK_MS = 5000;
+  let markKey = null, marksDone = new Set();
+  function checkMarks() {
+    if (MODE !== 'badge') return;
+    const line = currentLine();
+    if (!line || state.focus.pauseUntil > Date.now()) return;
+    const total = line.endsAt - line.startedAt;
+    if (!(total > 0)) return;
+    const frac = (line.endsAt - Date.now()) / total;
+    // 换了一件事、或者时间被延长/重排（endsAt 变了）：重新计节点；已经过去的节点不补弹
+    const key = line.id + ':' + line.endsAt;
+    if (key !== markKey) { markKey = key; marksDone = new Set(MARKS.filter(m => frac <= m)); return; }
+    const hit = MARKS.find(m => frac <= m && !marksDone.has(m));
+    if (hit == null) return;
+    MARKS.filter(m => frac <= m).forEach(m => marksDone.add(m));
+    hint = { text: `还剩 ${Math.round(hit * 100)}%`, until: Date.now() + PEEK_MS };
+    renderBadge(); // 先换成只显示剩余时间的小胶囊，窗口按它的大小重新摆好，再弹出来
+    setTimeout(() => layout({ type: 'badgePeek', ms: PEEK_MS }), 60);
+    setTimeout(() => { if (hint.until <= Date.now()) renderBadge(); }, PEEK_MS + 500); // 收回去之后再换回完整的灵动岛
+  }
+  // 中控（主进程）决定角标露出/收起：鼠标碰到屏幕上沿、或者到了倒计时节点
+  // r.intro：刚开始一件事时的出场；收起时 r.intro 为真则播放“缩成一粒收进顶端”的动画
+  window.__focusShieldOnReveal = r => {
+    revealed = !!r?.shown;
+    const el = $badge.firstElementChild;
+    if (!el) return;
+    el.classList.remove('intro', 'tuck');
+    if (revealed && r.intro) void el.offsetWidth; // 重新触发动画
+    el.classList.toggle('shown', revealed);
+    if (r?.intro) el.classList.add(revealed ? 'intro' : 'tuck');
+  };
+  $badge.addEventListener('animationend', e => {
+    if (e.animationName === 'island-in' || e.animationName === 'island-tuck') e.target.classList.remove('intro', 'tuck');
+  });
   function setUi(patch) {
     ui = Object.assign({}, ui, patch);
     chrome.storage.local.set({ fsUi: ui }).catch(() => {});
@@ -428,8 +528,22 @@
     const card = h('div', { class: 'card', 'data-card': 'focus-end' });
     const err = h('div', { class: 'err' });
     const splitIn = h('input', { type: 'text', placeholder: '剩下的部分叫什么？例如：写完 3.3 节' });
+    const minIn = h('input', { type: 'number', min: '1', max: '240', value: String(c.timeboxMin || 25), style: 'width:90px' });
+    // 拆出来马上开始：结束这一件（不弹小结），直接开始下一件，不用回中控
+    const splitAndStart = async () => {
+      const t = splitIn.value.trim();
+      if (!t) { err.textContent = '先写下剩下的部分叫什么'; return; }
+      const res = await send({ type: 'focusAction', action: 'split', title: t, quiet: true });
+      if (res?.error) { err.textContent = res.error; return; }
+      const r2 = await send({ type: 'startFocus', form: { title: t, timeboxMin: Number(minIn.value) || c.timeboxMin || 25, level: res.level ?? c.level, nextUpId: res.next?.id } });
+      if (r2?.error) { err.textContent = r2.error; return; }
+      clearIf(card);
+    };
     const splitRow = h('div', { style: 'display:none;margin-top:10px' }, splitIn,
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', 'data-act': 'split-ok', onclick: () => act('split', splitIn.value)() }, '记为下一件事并结束')));
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted' }, '给它'), minIn, h('span', { class: 'muted' }, '分钟')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary', 'data-act': 'split-start', onclick: splitAndStart }, '拆出来，马上开始'),
+        h('button', { class: 'btn', 'data-act': 'split-ok', onclick: () => act('split', splitIn.value)() }, '只记为下一件事')));
     const act = (action, title) => async () => {
       const res = await send({ type: 'focusAction', action, title });
       if (res?.error) { err.textContent = res.error; return; }
@@ -498,6 +612,19 @@
       add(card, 
         h('label', { class: 'f' }, `这些切换当时没有回答。停留不到 ${s.distractMin || 2} 分钟的预判为必要，超过的预判为分心，点一下可以改正：`),
         h('ul', { class: 'list', 'data-part': 'review' }, s.review.map(reviewItem)));
+    }
+    if (c.next) { // 刚拆出来的下一件事：在这里直接开始，不用回中控
+      const nIn = h('input', { type: 'number', min: '1', max: '240', value: String(s.plannedMin || 25), style: 'width:90px' });
+      const nErr = h('div', { class: 'err' });
+      add(card, h('div', { class: 'note' },
+        h('div', {}, h('b', {}, `下一件：「${c.next.title}」`)),
+        h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted' }, '给它'), nIn, h('span', { class: 'muted' }, '分钟')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', 'data-act': 'start-next', onclick: async () => {
+          const r = await send({ type: 'startFocus', form: { title: c.next.title, timeboxMin: Number(nIn.value) || s.plannedMin || 25, level: c.level, nextUpId: c.next.id } });
+          if (r?.error) { nErr.textContent = r.error; return; }
+          clearCard();
+        } }, '开始')),
+        nErr));
     }
     if (c.parked && c.parked.length) {
       const ul = h('ul', { class: 'list' });

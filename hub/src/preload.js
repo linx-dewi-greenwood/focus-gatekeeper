@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('hubBridge', {
   hidePanel: () => ipcRenderer.send('hub:hidePanel'),
   onCard: cb => ipcRenderer.on('hub:card', (_e, card) => cb(card)),
   onState: cb => ipcRenderer.on('hub:state', (_e, state) => cb(state)),
-  onRefresh: cb => ipcRenderer.on('hub:refresh', () => cb())
+  onRefresh: cb => ipcRenderer.on('hub:refresh', () => cb()),
+  onReveal: cb => ipcRenderer.on('hub:badgeReveal', (_e, r) => cb(r))
 });
