@@ -27,7 +27,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "MIT License"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 !define MUI_WELCOMEPAGE_TITLE "安装 ${APP}"
-!define MUI_WELCOMEPAGE_TEXT "一事一毕帮你守住当前这一件事。$\r$\n$\r$\n安装只需要几秒，不需要管理员权限。装好后会自动打开，并一步步带你装上浏览器扩展。"
+!define MUI_WELCOMEPAGE_TEXT "我会一直盯着你的......一直。$\r$\n$\r$\n切记不要刷手机。$\r$\n$\r$\n安装只需要几秒，不需要管理员权限。装好后会自动打开，并一步步带你装上浏览器扩展。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "现在打开一事一毕"
 !insertmacro MUI_PAGE_WELCOME
