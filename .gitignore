@@ -11,3 +11,31 @@ desktop.ini
 # 个人待办，不上传
 docs/todo.md
 docs/images/todo/
+
+# 安装包、分块和打包产物（防止放到 dist 以外）
+*.exe
+*.part[0-9]*
+*.blockmap
+win-unpacked/
+
+# 扩展签名私钥、打包的扩展
+*.pem
+*.crx
+
+# 密钥 / 环境变量
+.env.*
+
+# 本地统计数据（正常存在 %APPDATA%，防止误拷进来）
+*.jsonl
+
+# 编辑器和系统文件
+.vscode/
+.idea/
+.DS_Store
+npm-debug.log*
+
+# 一次性下载 Electron 的脚本（含本机代理地址）
+get-electron.bat
+
+# 本地备份副本（随时可从 Git 历史恢复，不上传）
+备份/

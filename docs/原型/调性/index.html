@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>一事一毕 · UI 调性四版</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111214;color:#eceef1;font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{width:1320px;margin:0 auto;padding:56px 0 72px}
+.no{font:11px "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;color:#7c818a}
+h1{font-weight:300;font-size:38px;margin:12px 0 10px;letter-spacing:.04em}
+.lead{font-size:13px;line-height:1.9;color:#a3a8b1;max-width:900px;margin:0 0 36px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+a.card{display:block;color:inherit;text-decoration:none;border-radius:18px;overflow:hidden;background:#1a1c20;transition:transform .2s}
+a.card:hover{transform:translateY(-3px)}
+.thumb{height:330px;background-size:100% auto;background-position:center 40%;border-bottom:1px solid #2a2d33}
+.meta{padding:20px 24px 24px}
+.meta b{font-weight:400;font-size:20px;letter-spacing:.04em}
+.meta span{font:11px "Cascadia Mono",Consolas,monospace;color:#7c818a;margin-left:10px;letter-spacing:.1em}
+.meta p{margin:10px 0 0;font-size:13px;line-height:1.8;color:#a3a8b1}
+.meta p em{font-style:normal;color:#eceef1}
+.foot{margin-top:32px;font-size:12px;color:#7c818a;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="no">一事一毕 · UI 调性 · 2026-12-11</div>
+  <h1>五版调性，同一组界面</h1>
+  <p class="lead">每一版都画同一组界面：主线页、切换提问、回程断点、一轮小结 / 分享图、图鉴，再加上灵动岛的主线态和岔路态（形状不变，只换配色）。图形尽量少，每版只留一个签名细节。专注中的界面“收”：只有很慢很小的动效；不打扰专注的时刻“放”：动画完整演一次。点进去按右上角“▶ 演示”看一遍流程。</p>
+  <div class="grid">
+    <a class="card" href="01-一线一圆.html"><div class="thumb" style="background-image:url('01-一线一圆.png')"></div>
+      <div class="meta"><b>01 一线一圆</b><span>清醒 · 准确 · 有余温</span>
+      <p>黑底，只有一种电光黄绿，给当前这一件事。<em>签名：一件事 = 一个圆，岔路像地铁支线分出去再绕回来，做完圆就闭合。</em></p></div></a>
+    <a class="card" href="02-仪器感.html"><div class="thumb" style="background-image:url('02-仪器感.png')"></div>
+      <div class="meta"><b>02 仪器感</b><span>冷静 · 精确 · 安静</span>
+      <p>冷灰纸 + 墨黑，几乎无色，按钮用反白黑块。<em>签名：专注是一张“时间 × 离主线几层”的坐标图，十字准星停在你现在的位置，旁边是读数。</em></p></div></a>
+    <a class="card" href="03-粗野主义.html"><div class="thumb" style="background-image:url('03-粗野主义.png')"></div>
+      <div class="meta"><b>03 粗野主义</b><span>果断 · 直接 · 不商量</span>
+      <p>灰白 + 纯黑 + 唯一的红，3px 硬边、零圆角。<em>签名：巨型数字被画框裁掉一截；红块永远跟着“当前这一件事”走。</em></p></div></a>
+    <a class="card" href="04-诗意情绪.html"><div class="thumb" style="background-image:url('04-诗意情绪.png')"></div>
+      <div class="meta"><b>04 诗意情绪</b><span>温柔 · 开阔 · 有归处</span>
+      <p>没有固定底色，只有色场和一束暖杏色的光。<em>签名：天色随时间推移，时间盒从晨走到暮；岔路是升起又落回地平线的弧，一轮做完入夜成纹章。</em></p></div></a>
+    <a class="card" href="05-墨水屏组件.html" style="grid-column:span 2"><div class="thumb" style="height:420px;background-image:url('05-墨水屏组件.png');background-position:center 70%"></div>
+      <div class="meta"><b>05 墨水屏组件</b><span>02 仪器感 × 参考视频 · 灵活 · 插件化 · 刷新即提示</span>
+      <p>第一季 · 纹样（中式复古）：米纸 + 墨黑，朱红只给当前这件事和要按的按钮，青绿做第二层信息，赭金只做回纹角饰、同心圆和纹章；另有第二季「赤青撞墨」（浅灰 + 墨 + 赤 + 青）和第三季「雾紫」（雾蓝紫 + 酒红 + 灰蓝）；冷白 + 钴蓝 / 荧绿 / 品红也保留。<em>签名：每个词装在细线框里，当前这件事被一块像素墨渍盖住；界面由组件拼成，可拖动、删除、添加，有专注 / 回顾 / 极简三种预设；唯一的动效是变了的那块组件“局部刷新”。</em></p></div></a>
+    <a class="card" href="06-简化模式.html" style="grid-column:span 2"><div class="thumb" style="height:300px;background-image:url('06-简化模式.png');background-position:left center"></div>
+      <div class="meta"><b>06 简化模式（已被 07 取代）</b><span>05 减法 · 高效 · 清晰 · 一层框</span>
+      <p>中控默认是一个 360 宽的小窗，只显示当下需要的：空闲时“这件事是？”加时间盒，专注时当前这件事、大号倒计时、细进度线和三个动作，岔路时多一条回程栈。<em>签名：墨渍只盖当前这件事；去掉点阵底、每格标题栏、英文小标题、回纹角饰；预设、季节、添加组件、画板视图都收进右上角“⋯”。05 的组件画板留作回顾 / 高级视图。</em></p></div></a>
+    <a class="card" href="07-渐进组件.html" style="grid-column:span 2"><div class="thumb" style="height:340px;background-image:url('07-渐进组件-4一周后.png');background-position:left top"></div>
+      <div class="meta"><b>07 渐进组件（当前方向）</b><span>一点进来只有“新建主线” · 跟着使用进度长出组件 · 可拖动、边缘吸附</span>
+      <p>首次打开只有一块“新建主线”。点“开始”后它原地变成倒计时；第一次登记岔路才长出岔路栈；之后是稍后清单、放行规则、今日纹章、本周图鉴、坐标，每一块都在用户第一次需要它时出现，提示只是一行小字。<em>签名：窗口透明，只有组件；标题栏拖动，靠近 12px 吸附成一块面板；× 收起，从“⋯ → 组件”找回。</em></p></div></a>
+  </div>
+  <p class="foot">都只借鉴设计语言，没有用任何游戏的 logo、字体、图标或版式。图鉴里的数字是示例数据。系统开了“减少动画”时，所有页面直接显示终态。</p>
+</div>
+</body>
+</html>

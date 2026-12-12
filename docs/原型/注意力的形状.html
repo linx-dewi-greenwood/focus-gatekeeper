@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 注意力的形状（原型）</title>
+<style>
+  /* 原型：用 stats.jsonl 的真实记录画出来，两个含国名的标题已匿名。只用于挑方案，不是正式代码 */
+  body { margin: 0; background: #ebe8df; color: #1d2321; font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  header { padding: 32px 40px 8px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 6px 0 0; color: #6b6558; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 40px; padding: 24px 40px 48px; align-items: flex-start; }
+  .cap { font-size: 13px; color: #6b6558; margin: 0 0 10px; font-weight: 600; }
+  .dark { color: #f4f1ea; }
+  /* 分享图 */
+  .share { width: 720px; box-sizing: border-box; padding: 44px; background: linear-gradient(#232b28, #1d2321); border-radius: 28px; }
+  .pill { background: #1f6f5c; color: #fff; border-radius: 15px; padding: 5px 13px; font-size: 15px; font-weight: 600; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .muted { color: #b9b3a6; }
+  .dim { color: #9c968a; }
+  .share h2 { margin: 48px 0 0; font-size: 30px; line-height: 1.2; }
+  .share .sub { margin: 10px 0 0; font-size: 16px; }
+  .fig { position: relative; }
+  .fig svg { display: block; }
+  .lab { position: absolute; text-align: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+  .kpi { background: rgba(255,255,255,.06); border-radius: 18px; padding: 16px 18px; }
+  .kpi b { display: block; font-size: 26px; }
+  .kpi span { font-size: 14px; color: #b9b3a6; }
+  .foot { margin-top: 30px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 18px; display: flex; justify-content: space-between; font-size: 14px; }
+  /* 中控面板 */
+  .panel { width: 380px; box-sizing: border-box; padding: 16px; background: #fbfaf6; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 12px; }
+  .tabs, .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab { border: 1px solid #d6d2c6; background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; color: #6b6558; }
+  .chip { border: 1px solid #d6d2c6; background: #fff; border-radius: 999px; padding: 4px 11px; font-size: 13px; }
+  .on { background: #1d2321; border-color: #1d2321; color: #fff; }
+  .card { background: #1d2321; color: #f4f1ea; border-radius: 16px; padding: 16px; }
+  .card .k { font-size: 12px; color: #b9b3a6; }
+  .card .big { font-size: 34px; font-weight: 700; line-height: 1.2; }
+  .card .head { font-size: 19px; font-weight: 700; line-height: 1.4; margin-top: 2px; }
+  .note { font-size: 12px; color: #9c968a; line-height: 1.6; margin-top: 6px; }
+  .li { display: flex; justify-content: space-between; border-top: 1px solid #f1eee4; padding-top: 6px; font-size: 13px; }
+  .f { font-size: 12px; color: #6b6558; margin-top: 4px; }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .btn { border: 1px solid #d6d2c6; background: #fff; border-radius: 8px; padding: 9px 14px; font-size: 13px; }
+  .btn.p { background: #1f6f5c; border-color: #1f6f5c; color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>看见你注意力的形状 · 原型</h1>
+  <p>三张图都用 stats.jsonl 里的真实记录画出来（两个含国名的标题已匿名）。A 是植物的画法：一件事一根茎，高度是专注分钟，虚线是时间盒，枝丫是突发岔路，顶上圆点是做完、黄点是拆成了下一件。B 不用比喻，按钟点排开。</p>
+</header>
+
+<div class="row">
+  <div>
+    <p class="cap">A · 本轮分享图（选“先歇一会”时生成）</p>
+    <div class="share dark">
+      <div class="top"><span class="pill">本轮小结</span><span class="muted" style="font-size:15px">12月8日 14:43–17:21</span></div>
+      <h2>一口气做完了 4 件事</h2>
+      <p class="sub muted">历时 2 小时 38 分，中途处理了 5 次突发情况</p>
+      <div class="fig" id="round" style="width:632px;height:370px;margin-top:28px"></div>
+      <div class="legend dim" style="margin-top:18px"><span>高度 = 专注分钟</span><span>枝丫 = 一次突发岔路</span><span>虚线 = 当初定的时间盒</span><span>顶上圆点 = 做完</span></div>
+      <div class="kpis">
+        <div class="kpi"><b>2:13</b><span>专注时长</span></div>
+        <div class="kpi"><b>3/4</b><span>按时完成</span></div>
+        <div class="kpi"><b>5</b><span>突发岔路</span></div>
+        <div class="kpi"><b style="color:#3fae8f">4</b><span>拦下的分心</span></div>
+      </div>
+      <div class="foot"><span style="color:#7d786d">这是我这一轮注意力的形状</span><span class="muted" style="font-weight:600">一事一毕</span></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap">A · 统计页：每天一丛，连成一片</p>
+    <div class="panel">
+      <div class="tabs"><span class="tab">开始一件事</span><span class="tab on">统计</span></div>
+      <div class="chips"><span class="chip">今天</span><span class="chip">本周</span><span class="chip">近 30 天</span><span class="chip on">全部</span></div>
+      <div class="card">
+        <div class="k">全部专注时长</div>
+        <div class="big" id="total"></div>
+        <div class="k" id="totalSub"></div>
+        <div class="fig" id="field" style="width:316px;height:196px;margin-top:14px"></div>
+        <div class="note">每一丛是一天，每根茎是一件事；茎越高，专注越久；小叶子是突发岔路。</div>
+      </div>
+      <div class="f">最高的一丛</div>
+      <div class="li"><span id="peakDay"></span><span style="color:#6b6558" id="peakText"></span></div>
+      <div class="f">岔路最多的一天</div>
+      <div class="li"><span id="detDay"></span><span style="color:#6b6558" id="detText"></span></div>
+      <div class="btns"><span class="btn p">复制分享图</span><span class="btn">保存图片</span></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap">B · 统计页：时间带（不用比喻）</p>
+    <div class="panel">
+      <div class="tabs"><span class="tab">开始一件事</span><span class="tab on">统计</span></div>
+      <div class="chips"><span class="chip">今天</span><span class="chip">本周</span><span class="chip">近 30 天</span><span class="chip on">全部</span></div>
+      <div class="card">
+        <div class="k" id="rhK"></div>
+        <div class="head" id="rhHead"></div>
+        <div class="fig" id="rhythm" style="width:316px;margin-top:12px"></div>
+        <div class="note">每行一天，每段是一件事（黄色 = 拆成了下一件）。段上的小枝是突发岔路，白色竖线是时间盒的终点，绿色细线把连着做的一轮串起来。</div>
+      </div>
+      <div class="btns"><span class="btn p">复制分享图</span><span class="btn">保存图片</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+  // [标题, 结果 d做完/s拆分, 开始, 结束, 计划分钟, 用时分钟, 岔路, 拦下的分心, 分心]
+  const R = [["测试2","d",1793015776211,1793017280381,25,25,0,2,0],["测试3","d",1793018247430,1793018311020,1,1,0,0,0],["写项目定义.md","d",1793090092101,1793093097368,50,50,0,2,0],["rag助手","d",1793098329286,1793101332612,50,50,0,0,0],["一事一毕上github","d",1793103099277,1793106101705,50,50,0,4,0],["一个产品经理面试题模块","s",1793166752336,1793171281368,50,75,0,2,0],["理解精确率和召回率之间的权衡","d",1793171309677,1793172454143,25,19,0,0,0],["focus上github","d",1793174505794,1793176381027,25,31,1,0,0],["pdf转换","d",1793183799934,1793188635575,50,81,0,4,0],["写完报告","s",1793262758077,1793267295130,50,76,1,5,0],["写完需求拆解","d",1793267306909,1793268857659,25,26,0,1,0],["把选举模拟改完","d",1793274125169,1793276229580,50,35,0,1,0],["投递简历","d",1793276242160,1793279240744,50,50,0,5,0],["测试","d",1793350052285,1793350106320,50,1,1,1,0],["找资料","d",1793350129250,1793350182316,25,1,0,0,0],["把prompt搞定","d",1793783207068,1793787717418,50,75,1,4,0],["notion插件","d",1793941584958,1793942285081,25,12,1,0,0],["在obsidian里建信息看板","s",1796621750524,1796626316895,50,76,1,3,0],["在obsidian里正式建立tracker","d",1796626335183,1796628120904,50,30,0,0,0],["boss投递简历","d",1796628729593,1796629454555,25,12,0,0,0],["把今日完成事项计入tracker","d",1796629555076,1796631058044,25,25,0,0,0],["提交git","d",1796631505046,1796631710660,5,3,0,0,0],["备考指南","s",1796632666503,1796633284241,10,10,0,0,0],["登录飞书阅读指南","d",1796633284253,1796633595094,10,5,0,0,0],["阅读并制定计划","s",1796633612358,1796634609671,5,17,0,0,0],["了解今晚做什么","d",1796634609686,1796634924920,5,5,0,0,0],["准备hr面","s",1796634956479,1796638654652,60,62,0,3,0],["等待hr","d",1796638654664,1796639260260,10,10,0,1,0],["去小红书找个设计UI的网站","d",1796712204161,1796712701164,25,8,0,0,0],["确定网站风格","d",1796712714824,1796715615088,50,48,3,3,0],["测试一下新的UI动效","d",1796715733496,1796717983887,25,38,2,1,0],["找到绿色的灵感","d",1796719319378,1796721663571,50,39,0,0,0],["搞清楚选区双层模型","d",1796726788665,1796728523625,30,29,0,0,0],["投完今天的简历","d",1796789846852,1796793267030,50,57,1,1,0],["发布最新的一事一毕","d",1796793310812,1796794994292,50,28,1,1,0]];
+  const DAY = 864e5, TZ = 8 * 36e5, GAP = 45 * 6e4;
+  const f = v => Math.round(v * 10) / 10;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  const leaf = (x0, y0, x1, y1, w) => {
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len * w, ny = (x1 - x0) / len * w;
+    return `M${f(x0)} ${f(y0)}Q${f(mx + nx)} ${f(my + ny)} ${f(x1)} ${f(y1)}Q${f(mx - nx)} ${f(my - ny)} ${f(x0)} ${f(y0)}Z`;
+  };
+  const dayNo = t => Math.floor((t + TZ) / DAY);
+  const minOf = t => ((t + TZ) % DAY) / 6e4;
+  const md = d => { const x = new Date(d * DAY); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}`; };
+  const fmt = m => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h} 小时${r ? ' ' + r + ' 分' : ''}` : `${m} 分钟`; };
+  const svg = (w, h, layers, label) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${layers.map(([d, a]) => d ? `<path d="${d}" ${a}/>` : '').join('')}</svg>`;
+
+  // ---------- A · 一轮 = 一排植物 ----------
+  {
+    const items = R.slice(28, 32), W = 632, base = 280, n = items.length;
+    const k = Math.min(5, 230 / Math.max(...items.flatMap(r => [r[4], r[5]])));
+    const o = { stems: '', br: '', lv: '', bud: '', fork: '', tick: '', peb: '', wit: '' };
+    let labs = '';
+    items.forEach((r, i) => {
+      const x = W * (i + .5) / n, H = Math.max(8, r[5] * k), P = r[4] * k, lean = (i % 2 ? 1 : -1) * Math.min(14, H * .08);
+      const at = h => { const t = Math.min(1, h / H); return [x + lean * t * t, base - h]; };
+      const tx = x + lean, ty = base - H;
+      o.stems += `M${f(x)} ${base}Q${f(x + lean * .1)} ${f(base - H * .55)} ${f(tx)} ${f(ty)}`;
+      o.tick += `M${f(at(P)[0] - 11)} ${f(base - P)}h22`;
+      for (let j = 0; j < r[6]; j++) {
+        const h = H * (.25 + .6 * (j + 1) / (r[6] + 1)), side = (j + i) % 2 ? 1 : -1, [sx, sy] = at(h), ex = sx + side * 26, ey = sy - 16;
+        o.br += `M${f(sx)} ${f(sy)}Q${f(sx + side * 14)} ${f(sy - 2)} ${f(ex)} ${f(ey)}`;
+        o.lv += leaf(ex, ey, ex + side * 15, ey - 11, 5);
+      }
+      if (r[1] === 'd') o.bud += dot(tx, ty - 5, 5); else o.fork += `M${f(tx)} ${f(ty)}l-6 -9M${f(tx)} ${f(ty)}l6 -9`;
+      for (let c = 0; c < r[7]; c++) o.peb += dot(x + 12 + c * 7, base - 2, 2);
+      labs += `<div class="lab" style="top:318px;left:${Math.round(x - 65)}px;width:130px"><div style="font-size:18px;font-weight:700">${r[5]} 分钟</div><div class="muted" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r[0])}</div></div>`;
+    });
+    document.getElementById('round').innerHTML = svg(W, 310, [
+      [`M0 ${base}H${W}`, 'stroke="rgba(255,255,255,.14)" fill="none"'],
+      [o.tick, 'stroke="rgba(244,241,234,.38)" stroke-width="1.5" stroke-dasharray="3 3" fill="none"'],
+      [o.br, 'stroke="#3fae8f" stroke-width="2" stroke-linecap="round" fill="none"'],
+      [o.lv, 'fill="#2f8a72"'],
+      [o.stems, 'stroke="#3fae8f" stroke-width="3" stroke-linecap="round" fill="none"'],
+      [o.fork, 'stroke="#fde68a" stroke-width="2" stroke-linecap="round" fill="none"'],
+      [o.bud, 'fill="#f4f1ea"'], [o.peb, 'fill="#7d786d"']
+    ], '这一轮的四件事画成四株植物') + labs;
+  }
+
+  // ---------- A · 每天一丛 ----------
+  {
+    const first = dayNo(R[0][2]), last = dayNo(R.at(-1)[3]), nD = last - first + 1;
+    const days = Array.from({ length: nD }, (_, i) => ({ d: first + i, items: [], min: 0, det: 0 }));
+    let total = 0;
+    R.forEach(r => { const o = days[dayNo(r[3]) - first]; o.items.push(r); o.min += r[5]; o.det += r[6]; total += r[5]; });
+    const W = 316, PX = 14, base = 158, col = (W - 2 * PX) / nD, k = 135 / Math.max(...R.map(r => r[5]));
+    const o = { st: '', lv: '', bud: '', sp: '', em: '' };
+    days.forEach((day, i) => {
+      const cx = PX + col * (i + .5), n = day.items.length;
+      if (!n) { o.em += dot(cx, base, .9); return; }
+      const spread = Math.min(.5, .09 * (n - 1));
+      day.items.forEach((r, j) => {
+        const a = n > 1 ? -spread + 2 * spread * j / (n - 1) : 0, L = Math.max(4, r[5] * k), ex = cx + Math.sin(a) * L, ey = base - Math.cos(a) * L;
+        o.st += `M${f(cx)} ${base}Q${f(cx + Math.sin(a) * L * .3)} ${f(base - L * .6)} ${f(ex)} ${f(ey)}`;
+        for (let q = 0; q < r[6]; q++) {
+          const t = .4 + .4 * (q + 1) / (r[6] + 1), sx = cx + (ex - cx) * t * t, sy = base - (base - ey) * t, s = (q + j) % 2 ? 1 : -1;
+          o.lv += `M${f(sx)} ${f(sy)}q${s * 3} -4 ${s * 7} -3q${-s * 3} 3 ${-s * 7} 3Z`;
+        }
+        o[r[1] === 'd' ? 'bud' : 'sp'] += dot(ex, ey - 1.5, 1.7);
+      });
+    });
+    let ticks = '';
+    for (let t = 0; t < nD - 5; t += 14) ticks += `<div class="lab dim" style="top:174px;left:${Math.round(PX + col * (t + .5) - 24)}px;width:48px;font-size:11px">${md(first + t)}</div>`;
+    ticks += `<div class="lab dim" style="top:174px;left:${Math.round(PX + col * (nD - .5) - 24)}px;width:48px;font-size:11px">今天</div>`;
+    document.getElementById('field').innerHTML = svg(W, 170, [
+      [`M0 ${base}H${W}`, 'stroke="rgba(255,255,255,.14)" fill="none"'],
+      [o.em, 'fill="rgba(255,255,255,.18)"'],
+      [o.st, 'stroke="#3fae8f" stroke-width="1.4" stroke-linecap="round" fill="none"'],
+      [o.lv, 'fill="#2f8a72"'], [o.bud, 'fill="#f4f1ea"'], [o.sp, 'fill="#fde68a"']
+    ], '每天一丛植物') + ticks;
+    const act = days.filter(x => x.items.length);
+    const peak = [...act].sort((a, b) => b.min - a.min)[0], dp = [...act].sort((a, b) => b.det - a.det || b.min - a.min)[0];
+    document.getElementById('total').textContent = fmt(total);
+    document.getElementById('totalSub').textContent = `${R.length} 件事 · ${act.length} 天有记录 · 从 ${md(first)} 起`;
+    document.getElementById('peakDay').textContent = md(peak.d);
+    document.getElementById('peakText').textContent = `${peak.items.length} 件事 · ${fmt(peak.min)}`;
+    document.getElementById('detDay').textContent = md(dp.d);
+    document.getElementById('detText').textContent = `${dp.det} 次岔路 · ${dp.items.length} 件事`;
+  }
+
+  // ---------- B · 时间带 ----------
+  {
+    const by = new Map();
+    R.forEach(r => { const d = dayNo(r[2]); if (!by.has(d)) by.set(d, []); by.get(d).push(r); });
+    const order = [...by.keys()].reverse();
+    const W = 276, H0 = 12 * 60, H1 = 22 * 60, rowH = 30, x = m => Math.max(0, Math.min(W, (m - H0) / (H1 - H0) * W));
+    const o = { done: '', split: '', plan: '', twig: '', round: '', grid: '' };
+    let rows = '', rounds = 0;
+    order.forEach((d, i) => {
+      const y = i * rowH + 12;
+      let prevEnd = null, rs = 0;
+      rows += `<div class="lab dim" style="left:0;top:${y - 8}px;width:36px;text-align:right;font-size:11px">${md(d)}</div>`;
+      by.get(d).forEach(r => {
+        const s = minOf(r[2]), e = Math.max(s + 1, minOf(r[3])), x1 = x(s) + 3.5, x2 = Math.max(x1, x(e) - 3.5);
+        if (prevEnd === null || r[2] - prevEnd > GAP) { rounds++; rs = x(s); } else o.round += `M${f(rs)} ${y + 8}H${f(x(e))}`;
+        prevEnd = r[3];
+        o[r[1] === 's' ? 'split' : 'done'] += `M${f(x1)} ${y}H${f(x2)}`;
+        o.plan += `M${f(x(s + r[4]))} ${y - 6}v12`;
+        for (let q = 0; q < r[6]; q++) { const tx = x(s) + (x(e) - x(s)) * (q + 1) / (r[6] + 1); o.twig += `M${f(tx)} ${y - 3}q1 -5 5 -8`; }
+      });
+    });
+    const H = order.length * rowH + 4;
+    let hours = '';
+    for (let h = 12; h <= 22; h += 2) { o.grid += `M${f(x(h * 60))} 0V${H}`; hours += `<div class="lab dim" style="top:${H + 4}px;left:${Math.round(40 + x(h * 60) - 18)}px;width:36px;font-size:11px">${h}:00</div>`; }
+    const box = document.getElementById('rhythm');
+    box.style.height = H + 22 + 'px';
+    box.innerHTML = rows + `<div style="position:absolute;left:40px;top:0">` + svg(W, H, [
+      [o.grid, 'stroke="rgba(255,255,255,.07)" fill="none"'],
+      [o.round, 'stroke="rgba(63,174,143,.4)" fill="none"'],
+      [o.done, 'stroke="#3fae8f" stroke-width="7" stroke-linecap="round" fill="none"'],
+      [o.split, 'stroke="#fde68a" stroke-width="7" stroke-linecap="round" fill="none"'],
+      [o.plan, 'stroke="rgba(244,241,234,.55)" stroke-width="1.2" fill="none"'],
+      [o.twig, 'stroke="#7fd1b6" stroke-width="1.4" stroke-linecap="round" fill="none"']
+    ], '每行一天的时间带') + `</div>` + hours;
+    const bucket = Array(24).fill(0);
+    R.forEach(r => { for (let m = minOf(r[2]), e = m + r[5]; m < e; m++) bucket[Math.floor(m / 60) % 24]++; });
+    let best = 0, at = 0;
+    for (let a = 0; a < 22; a++) { const s = bucket[a] + bucket[a + 1] + bucket[a + 2]; if (s > best) { best = s; at = a; } }
+    const all = bucket.reduce((p, c) => p + c, 0);
+    document.getElementById('rhK').textContent = `一天里的节奏 · 有记录的 ${order.length} 天`;
+    document.getElementById('rhHead').textContent = `专注最常落在 ${at}–${at + 3} 点（占 ${Math.round(best / all * 100)}%），${R.length} 件事连成了 ${rounds} 轮`;
+  }
+}
+</script>
+</body>
+</html>

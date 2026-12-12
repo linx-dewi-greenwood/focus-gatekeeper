@@ -5,8 +5,15 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const version = require('../package.json').version;
-const candidates = ['makensis', 'C:\\Program Files (x86)\\NSIS\\makensis.exe', 'C:\\Program Files\\NSIS\\makensis.exe'];
-const makensis = candidates.find(c => !c.includes('\\') || fs.existsSync(c));
+// 没装 NSIS 时，也可以用 electron-builder 自己下载到缓存里的那份（跑过一次 electron-builder --win nsis 就会有）
+const ebCache = path.join(process.env.LOCALAPPDATA || '', 'electron-builder', 'Cache');
+const cached = [];
+try {
+  for (const v of fs.readdirSync(ebCache).filter(d => /^nsis-\d/.test(d)))
+    for (const d of fs.readdirSync(path.join(ebCache, v))) cached.push(path.join(ebCache, v, d, 'makensis.exe'));
+} catch {}
+const candidates = ['C:\\Program Files (x86)\\NSIS\\makensis.exe', 'C:\\Program Files\\NSIS\\makensis.exe', ...cached];
+const makensis = candidates.find(c => fs.existsSync(c)) || 'makensis';
 if (!fs.existsSync(path.join(__dirname, '..', 'dist', 'win-unpacked', 'FocusHub.exe'))) {
   console.error('没有找到 dist/win-unpacked/FocusHub.exe，先运行 electron-builder --win zip');
   process.exit(1);

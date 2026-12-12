@@ -100,7 +100,7 @@ async function onHubMessage(data) {
   let msg;
   try { msg = JSON.parse(data); } catch { return; }
   if (msg.type === 'state') {
-    await chrome.storage.local.set({ fs: msg.state });
+    await chrome.storage.local.set(msg.state?.season ? { fs: msg.state, fsSeason: msg.state.season } : { fs: msg.state });
     refreshBadge(msg.state);
     const n = await N(); n.hadFocus = !!msg.state?.focus; await saveN();
   } else if (msg.type === 'reply') {
@@ -111,9 +111,13 @@ async function onHubMessage(data) {
   } else if (msg.type === 'cmd') {
     let result = null, error = null;
     try {
-      if (msg.cmd === 'show') result = await showAt(msg.place, msg.card);
-      else if (msg.cmd === 'switchTo') result = await switchToPlace(msg.place);
+      if (msg.cmd === 'show') result = await showAt(msg.place, msg.card, true);
+      else if (msg.cmd === 'switchTo') result = await switchToPlace(msg.place, msg.reopen);
       else if (msg.cmd === 'activeTab') result = tabPlace(await activeTab());
+      else if (msg.cmd === 'clearAll') { // 中控改用自己的卡片窗口提问了：收掉所有网页里的卡片，免得同时出现两张
+        for (const t of await chrome.tabs.query({})) chrome.tabs.sendMessage(t.id, { cmd: 'card', card: { kind: 'clear' } }).catch(() => {});
+        result = true;
+      }
     } catch (e) { error = String(e?.message || e); }
     hub.ws?.send(JSON.stringify({ type: 'reply', id: msg.id, result, error }));
   }
@@ -167,16 +171,20 @@ async function showCard(tabId, card) {
   if (tabId == null || !card) return false;
   try { await chrome.tabs.sendMessage(tabId, { cmd: 'card', card }); return true; } catch {}
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['theme.js', 'opening.js', 'content.js'] });
     await chrome.tabs.sendMessage(tabId, { cmd: 'card', card });
     return true;
   } catch { return false; }
 }
-// place 为标签页时显示在那个标签页，否则显示在当前标签页；都不行时用系统通知
-async function showAt(place, card) {
+// place 为标签页时显示在那个标签页，否则显示在当前标签页。
+// 都不行（edge:// 设置页、新标签页、PDF 等画不了卡片）时交给中控的桌面卡片窗口，和其他卡片一样显示在屏幕中间；
+// fromHub：中控发来的请求，返回 false 中控会自己显示。中控连不上时才退回系统通知。
+async function showAt(place, card, fromHub = false) {
   const tabId = place?.kind === 'tab' ? place.tabId : (await activeTab())?.id;
   if (await showCard(tabId, card)) return true;
   if (place?.kind === 'tab') { const t = await activeTab(); if (t && await showCard(t.id, card)) return true; }
+  if (fromHub) return false;
+  if (await hubCall('showDesktopCard', card).catch(() => false)) return true;
   chrome.notifications.create({
     type: 'basic', iconUrl: 'icons/icon128.png', title: '一事一毕',
     message: card.text || card.title || '请切换到一个普通网页查看提醒'
@@ -195,7 +203,18 @@ async function switchTo(tabId) {
     return true;
   } catch { await saveN(); return false; }
 }
-const switchToPlace = place => (place?.kind === 'tab' ? switchTo(place.tabId) : Promise.resolve(false));
+// reopen：标签页已经关掉时，按记下的网址重新打开一个（接着做被搁置的岔路时用）
+async function switchToPlace(place, reopen = false) {
+  if (place?.kind !== 'tab') return false;
+  if (await switchTo(place.tabId)) return true;
+  if (!reopen || !/^https?:/i.test(place.url || '')) return false;
+  try {
+    const t = await chrome.tabs.create({ url: place.url, active: true });
+    const n = await N(); suppressTab(n, t.id); n.lastActiveTab = t.id; await saveN();
+    await chrome.windows.update(t.windowId, { focused: true });
+    return true;
+  } catch { return false; }
+}
 
 /* ---------------- 切换检测 ---------------- */
 async function evaluate(tabId, via, prevTabId, isNew = false) {
@@ -210,6 +229,11 @@ async function evaluate(tabId, via, prevTabId, isNew = false) {
   const place = tabPlace(tab);
   if (!place.host) return;
   n.tabHost[tabId] = place.host;
+  if (s.focus.level === 0) { // 观察档：不提问，每个网页都记一段
+    await saveN();
+    await engine().observe(place).catch(() => {});
+    return;
+  }
 
   if (E.isAllowed(s, place)) {
     await saveN();
@@ -347,6 +371,7 @@ async function handle(msg, sender) {
       const tab = msg.tabId != null ? await chrome.tabs.get(msg.tabId).catch(() => null) : await activeTab();
       const card = await engine().detourFormCard(tabPlace(tab));
       if (!card) return { error: '还没有开始一件事' };
+      if (card.quick) return engine().registerDetour({}, tabPlace(tab), tabPlace(tab)); // 0 观察档：不弹表，只记一条
       return (await showCard(tab?.id, card)) ? { ok: true } : { error: '这个页面无法显示卡片，请切到一个普通网页再试' };
     }
     case 'offline': {
@@ -357,13 +382,16 @@ async function handle(msg, sender) {
     }
     case 'endDetour': return engine().endDetour(msg.outcome || 'done');
     case 'extendDetour': return engine().extendDetour();
-    case 'focusAction': return engine().focusAction(msg.action, msg.title, { quiet: !!msg.quiet });
+    case 'focusAction': return engine().focusAction(msg.action, msg.title, { quiet: !!msg.quiet, minutes: msg.minutes });
+    case 'rest': return engine().rest();
     case 'restore': return engine().restore(msg.timeboxMin);
     case 'discardSuspended': return engine().discardSuspended();
     case 'pause': return engine().pause();
     case 'listAction': return engine().listAction(msg);
     case 'labelSwitch': return engine().labelSwitch(msg);
     case 'forget': return engine().forget(msg);
+    case 'setSeason': return engine().setSeason(msg);
+    case 'setLayout': return engine().setLayout(msg);
     default: return { error: 'unknown message' };
   }
 }

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>调性 03 · 粗野主义</title>
+<style>
+:root{
+  --bg:#f0f0ee; --ink:#000; --red:#ff2b1c; --mute:#7c7c7c;
+  --is-bg:#000; --is-ink:#fff; --is-tag:#ff2b1c; --is-tagink:#fff; --is-btn:#262626;
+  --num:"Bahnschrift Condensed","Bahnschrift",Impact,"Arial Narrow",sans-serif;
+  --cn:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:var(--cn);-webkit-font-smoothing:antialiased}
+.wrap{width:1320px;margin:0 auto;padding:48px 0 72px}
+.top{display:grid;grid-template-columns:auto 1fr auto;gap:36px;align-items:end;border-bottom:6px solid var(--ink);padding-bottom:22px;margin-bottom:24px}
+.big03{font:700 168px/0.78 var(--num);letter-spacing:-.04em;margin:0}
+.no{font:700 12px var(--cn);letter-spacing:.1em}
+h1{font:900 44px/1.1 var(--cn);margin:8px 0 12px;letter-spacing:-.01em}
+h1 span{background:var(--red);color:#fff;padding:0 10px}
+.spec{font-size:13px;line-height:1.8;max-width:760px}
+.spec b{display:inline-block;width:86px}
+button{font:700 15px var(--cn);border:3px solid var(--ink);background:var(--ink);color:#fff;padding:14px 26px;border-radius:0;cursor:pointer}
+button:active{background:var(--red);border-color:var(--red)}
+.isles{display:flex;gap:28px;align-items:center;margin:0 0 24px;padding:20px 24px;border:3px solid var(--ink)}
+.isles .lab{font:700 12px var(--cn);margin-right:-14px}
+.isle{display:inline-flex;align-items:center;gap:8px;background:var(--is-bg);color:var(--is-ink);border-radius:999px;padding:7px 8px 7px 14px;font-size:13px;transition:opacity .3s}
+.isle .tag{background:var(--is-tag);color:var(--is-tagink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
+.isle .sub{color:#8d8d8d;font-size:12px}
+.isle .t{font:700 15px var(--num);font-variant-numeric:tabular-nums}
+.isle .b{background:var(--is-btn);border-radius:999px;padding:3px 10px;font-size:12px}
+.isle.det{--is-bg:#1c1c1c}
+.isles.demo .isle{opacity:.2}.isles.demo .isle.cur{opacity:1}
+.note{margin-left:auto;font:700 12px var(--cn)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.scr{position:relative;background:var(--bg);border:3px solid var(--ink);overflow:hidden}
+.scr.wide{grid-column:span 2}
+.scr svg{display:block;width:100%;height:auto}
+.cap{position:absolute;right:0;top:0;font:700 12px var(--cn);background:var(--ink);color:#fff;padding:6px 10px}
+.cap i{font-style:normal;margin-left:8px;padding:0 6px;border:2px solid #fff}
+.cap i.fang{background:#fff;color:#000}
+.n{font-family:var(--num);font-weight:700;fill:var(--ink)}
+.c{font-family:var(--cn);font-weight:700;fill:var(--ink)}
+.c9{font-family:var(--cn);font-weight:900;fill:var(--ink)}
+.w{fill:#fff}.r{fill:var(--red)}.g{fill:var(--mute)}
+/* 动效：硬切 + 快速滑入，没有缓动的柔软 */
+.on .slide{animation:slide .38s var(--d,0s) cubic-bezier(.8,0,.2,1) both}
+.on .cut{animation:cut .01s var(--d,0s) both}
+.on .wipe{animation:wipe .45s var(--d,0s) cubic-bezier(.8,0,.2,1) both}
+.on .rise{animation:rise .5s var(--d,0s) cubic-bezier(.8,0,.2,1) both}
+@keyframes slide{from{transform:translateX(-110%)}}
+@keyframes cut{from{opacity:0}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes rise{from{transform:translateY(60%)}}
+/* 专注中：红块左侧一道 3px 的竖线，6 秒才走完一次 */
+.tick{animation:tick 6s linear infinite}
+@keyframes tick{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="big03">03</div>
+    <div>
+      <div class="no">TONE 03 / 04 · 一事一毕 UI 调性</div>
+      <h1>粗野主义 · <span>果断</span>、直接、不商量</h1>
+      <div class="spec">
+        <b>配色</b>灰白 #F0F0EE + 纯黑 #000 + 唯一的红 #FF2B1C。红只给“当前这一件事”：在主线时红的是主线，进岔路时红块跳到那条岔路上。<br>
+        <b>签名细节</b>巨型数字裁切：倒计时、时长、日期都大到被画框切掉一截；3px 硬边、零圆角、零阴影、零装饰。<br>
+        <b>专注时如何收</b>专注中没有任何会动的东西，只有红块左侧一道细线 6 秒走一次；切换、回程、小结用“硬切 + 快速滑入”，不做柔和的缓动。
+      </div>
+    </div>
+    <button id="play">▶ 演示</button>
+  </div>
+
+  <div class="isles" id="isles">
+    <span class="lab">灵动岛 · 主线态</span>
+    <div class="isle" id="isMain"><span class="tag">主线</span><span>写完报告第 3 节</span><span class="t">18:38</span><span class="b">被打断</span><span class="b">完成</span><span class="b">–</span></div>
+    <span class="lab">岔路态</span>
+    <div class="isle det" id="isDet"><span class="tag">岔路 3/3</span><span>搜索论坛</span><span class="sub">← 查报错代码</span><span class="t">04:12</span><span class="b">被打断</span><span class="b">岔路完成</span><span class="b">–</span></div>
+    <span class="note">形状不变 · 红色跟着“当前这一件”走</span>
+  </div>
+
+  <div class="grid">
+    <div class="scr" id="s1"><div class="cap">01 主线页<i>收</i></div>
+    <svg viewBox="0 0 648 420">
+      <text x="36" y="58" class="c" font-size="22">写完报告第 3 节</text>
+      <text x="36" y="92" class="c" font-size="16"><tspan class="g">└ </tspan>修网络 <tspan class="n">10′</tspan></text>
+      <text x="60" y="122" class="c" font-size="16"><tspan class="g">└ </tspan>查报错代码 <tspan class="n">8′</tspan></text>
+      <g class="slide" style="--d:.2s"><rect x="84" y="138" width="232" height="42" class="r"/>
+        <rect x="84" y="138" width="4" height="42" fill="#fff" class="tick" style="transform-origin:86px 180px"/>
+        <text x="100" y="167" class="c w" font-size="21">搜索论坛 <tspan class="n">5′</tspan></text>
+        <text x="306" y="166" text-anchor="end" class="c w" font-size="12">现在</text></g>
+      <text x="36" y="214" class="c" font-size="12">稍后 3　搁置 1　·　Alt+B 登记岔路</text>
+      <rect x="0" y="230" width="648" height="3" fill="#000"/>
+      <!-- 动作 -->
+      <g class="cut" style="--d:.5s">
+        <rect x="436" y="40" width="176" height="44" fill="#000"/><text x="524" y="68" text-anchor="middle" class="c w" font-size="15">完成主线</text>
+        <rect x="437.5" y="94.5" width="173" height="41" fill="none" stroke="#000" stroke-width="3"/><text x="524" y="121" text-anchor="middle" class="c" font-size="15">我被打断了</text>
+        <rect x="437.5" y="145.5" width="173" height="41" fill="none" stroke="#000" stroke-width="3"/><text x="524" y="172" text-anchor="middle" class="c" font-size="15">暂停 10 分钟</text>
+      </g>
+      <!-- 巨型倒计时，被底边裁掉 -->
+      <g class="rise" style="--d:.1s"><text x="20" y="470" class="n" font-size="280" letter-spacing="-10">18:38</text></g>
+      <text x="612" y="262" text-anchor="end" class="c" font-size="12">剩余 / 共 45′</text>
+    </svg></div>
+
+    <div class="scr" id="s2"><div class="cap">02 切换提问<i>收</i></div>
+    <svg viewBox="0 0 648 420">
+      <text x="36" y="52" class="c" font-size="13">切换 → zhihu.com</text>
+      <g class="wipe"><text x="32" y="128" class="c9" font-size="66">还在</text>
+      <text x="16" y="206" class="c9" font-size="66">「<tspan class="r">搜索论坛</tspan>」？</text></g>
+      <g class="slide" style="--d:.3s"><rect x="0" y="252" width="648" height="56" fill="#000"/>
+        <text x="36" y="289" class="c w" font-size="22">← 返回</text><text x="612" y="289" text-anchor="end" class="n w" font-size="22">ESC</text></g>
+      <g class="slide" style="--d:.4s"><rect x="0" y="306" width="648" height="3" fill="#000"/>
+        <text x="36" y="341" class="c" font-size="20">属于，继续</text><text x="612" y="341" text-anchor="end" class="n" font-size="20">ENTER</text></g>
+      <g class="slide" style="--d:.5s"><rect x="0" y="360" width="648" height="3" fill="#000"/>
+        <text x="36" y="395" class="c" font-size="20">这是突发情况</text><text x="612" y="395" text-anchor="end" class="c g" font-size="13">记到稍后 Alt+L</text></g>
+    </svg></div>
+
+    <div class="scr" id="s3"><div class="cap">03 回程 · 断点<i class="fang">放</i></div>
+    <svg viewBox="0 0 648 420">
+      <!-- 巨型 0：离主线 0 层，被右边和底边裁掉 -->
+      <g class="rise"><text x="400" y="500" class="n" font-size="520" fill="none" stroke="#000" stroke-width="3" style="fill:none">0</text></g>
+      <text x="36" y="52" class="c" font-size="13">回到主线 · 收回 3 层 · 离开 10′22″</text>
+      <g class="slide" style="--d:.15s"><rect x="36" y="70" width="268" height="48" class="r"/>
+        <text x="52" y="102" class="c w" font-size="22">写完报告第 3 节</text></g>
+      <text x="36" y="166" class="c" font-size="13">断点</text>
+      <g class="wipe" style="--d:.45s"><text x="36" y="208" class="c9" font-size="32">写到 3.2 的第二段，</text>
+      <text x="36" y="250" class="c9" font-size="32">下一步补数据表。</text></g>
+      <g class="cut" style="--d:.9s"><rect x="36" y="300" width="160" height="52" fill="#000"/><text x="116" y="333" text-anchor="middle" class="c w" font-size="17">好，继续</text>
+      <rect x="207.5" y="301.5" width="118" height="49" fill="none" stroke="#000" stroke-width="3"/><text x="266" y="333" text-anchor="middle" class="c" font-size="15">改断点</text></g>
+    </svg></div>
+
+    <div class="scr" id="s4"><div class="cap">04 一轮小结 · 分享图<i class="fang">放</i></div>
+    <svg viewBox="0 0 648 420">
+      <g class="rise"><text x="-12" y="196" class="n" font-size="236" letter-spacing="-8">2:05</text></g>
+      <text x="36" y="236" class="c" font-size="12">2026.12.11 · 今天专注</text>
+      <rect x="36" y="252" width="270" height="3" fill="#000"/>
+      <g class="slide" style="--d:.35s"><text x="36" y="286" class="c" font-size="18">3 件事</text><text x="306" y="286" text-anchor="end" class="n" font-size="22">做完</text></g>
+      <rect x="36" y="298" width="270" height="3" fill="#000"/>
+      <g class="slide" style="--d:.45s"><text x="36" y="332" class="c" font-size="18">7 条岔路</text><text x="306" y="332" text-anchor="end" class="n" font-size="22">6 收回</text></g>
+      <rect x="36" y="344" width="270" height="3" fill="#000"/>
+      <text x="36" y="392" class="c9" font-size="18">岔路成纹，归途成章</text>
+      <g transform="translate(482 252)" class="cut" style="--d:.2s">
+        <rect x="-136" y="-136" width="272" height="272" fill="none" stroke="#000" stroke-width="3"/>
+        <path id="emb" fill="none" stroke="#000" stroke-width="6" stroke-linejoin="miter" stroke-linecap="square"/>
+        <rect x="-11" y="-11" width="22" height="22" class="r"/>
+      </g>
+      <rect x="346" y="62" width="272" height="40" fill="#000"/><text x="482" y="88" text-anchor="middle" class="c w" font-size="14">保存分享图</text>
+      <text x="346" y="44" class="c" font-size="11">第一季 · 纹样</text>
+    </svg></div>
+
+    <div class="scr wide" id="s5"><div class="cap">05 图鉴 · 换季<i class="fang">放</i></div>
+    <svg viewBox="0 0 1320 400" id="dex">
+      <text x="40" y="56" class="c9" font-size="30">第一季 · 纹样　本周</text>
+      <text x="40" y="84" class="c" font-size="13">专注 6:40 · 岔路 12 · 收回 10 · 示例数据 · 换季 = 换画法，数据不变，旧季永久保留</text>
+      <rect x="0" y="104" width="1320" height="3" fill="#000"/>
+    </svg></div>
+  </div>
+</div>
+<script>
+const ns='http://www.w3.org/2000/svg';
+function el(t,a,p,txt){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);if(txt!=null)e.textContent=txt;return e;}
+// 第一季骨架：岔路 = 出去再回来的一瓣，6 向复制；这里用粗直线折出来，不要曲线
+function shards(R,arms,spec,rot){let d='';const P=(a,r)=>(Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1);
+  for(let k=0;k<arms;k++){const a=k*2*Math.PI/arms-Math.PI/2+(rot||0);for(const [L,w] of spec){const r=L*R;d+='M0,0 L'+P(a-w,r*.72)+' L'+P(a,r)+' L'+P(a+w,r*.72)+' Z ';}}return d;}
+document.getElementById('emb').setAttribute('d',shards(118,6,[[1,.26],[.62,.42]]));
+const dex=document.getElementById('dex');
+const days=[['07','周一',[[1,.26],[.6,.4]],'1:20'],['08','周二',[[.95,.32],[.7,.2],[.45,.5]],'1:45'],['09','周三',[[1,.22],[.55,.45]],'1:30'],['10','周四',null,'0:00'],['11','周五 · 今天',[[1,.26],[.62,.42]],'2:05',1],['12','周六',null,'—'],['13','周日',null,'—']];
+days.forEach((d,i)=>{const x=i*188.57,w=188.57,today=d[4];
+  const g=el('g',{class:'slide',style:'--d:'+(.05*i)+'s'},dex);
+  if(today)el('rect',{x,y:107,width:w,height:293,class:'r'},g);
+  if(i)el('rect',{x:x-1.5,y:107,width:3,height:293,fill:'#000'},g);
+  el('text',{x:x+8,y:200,class:'n'+(today?' w':''),'font-size':128,'letter-spacing':-4},g,d[0]);
+  el('text',{x:x+16,y:236,class:'c'+(today?' w':''),'font-size':14},g,d[1]);
+  const e=el('g',{transform:`translate(${x+w/2} 302)`},g);
+  if(d[2])el('path',{d:shards(46,6,d[2]),fill:'none',stroke:today?'#fff':'#000','stroke-width':2.6,'stroke-linejoin':'miter'},e);
+  else el('rect',{x:-6,y:-6,width:12,height:12,fill:'none',stroke:'#000','stroke-width':3},e);
+  el('text',{x:x+w-16,y:384,'text-anchor':'end',class:'n'+(today?' w':''),'font-size':30},g,d[3]);
+});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const isles=document.getElementById('isles'),isM=document.getElementById('isMain'),isD=document.getElementById('isDet');
+function isle(w){isles.classList.add('demo');isM.classList.toggle('cur',w==='main');isD.classList.toggle('cur',w==='det');}
+async function show(id,ms){const s=document.getElementById(id);s.scrollIntoView({behavior:'smooth',block:'center'});await sleep(450);s.classList.remove('on');void s.offsetWidth;s.classList.add('on');await sleep(ms);}
+let busy=false;
+document.getElementById('play').onclick=async()=>{if(busy)return;busy=true;
+  isle('main');setTimeout(()=>isle('det'),700);await show('s1',2200);
+  await show('s2',2200);isle('main');await show('s3',2400);await show('s4',2400);await show('s5',2000);
+  isles.classList.remove('demo');window.scrollTo({top:0,behavior:'smooth'});busy=false;};
+</script>
+</body>
+</html>

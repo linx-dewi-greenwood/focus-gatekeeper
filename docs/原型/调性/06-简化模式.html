@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-season="s1">
+<head>
+<meta charset="utf-8">
+<title>06 简化模式 · 一事一毕</title>
+<style>
+:root{--paper:#f1e6cf;--surface:#f7f0e0;--ink:#1b1a17;--ink-soft:#5f5647;--hair:#b9a27c;--acc:#e2532b;--on-acc:#fff;--acc-text:#b13b17;--acc2:#2e7b70;--acc2-text:#286b61;--gold:#c69c64;
+  --mono:"Cascadia Mono",Consolas,"SF Mono",monospace;--sans:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+[data-season=s2]{--paper:#eaeaea;--surface:#f5f5f5;--ink:#262a35;--ink-soft:#575c68;--hair:#a7abb3;--acc:#ff2f63;--acc-text:#c2104a;--acc2:#08d9d6;--acc2-text:#03716f;--gold:#08d9d6}
+[data-season=s3]{--paper:#dee2f2;--surface:#eaedf8;--ink:#2a1b25;--ink-soft:#5a4e5f;--hair:#a3afc8;--acc:#752848;--acc-text:#752848;--acc2:#90acc6;--acc2-text:#45627f;--gold:#90acc6}
+*{box-sizing:border-box;margin:0}
+body{background:color-mix(in srgb,var(--paper) 70%,#888);font:14px/1.5 var(--sans);color:var(--ink);padding:28px 32px 40px}
+button{font:inherit;color:inherit;cursor:pointer}
+/* 页面外壳（不属于设计本身） */
+.page-h{display:flex;align-items:baseline;gap:16px;margin-bottom:18px;color:var(--ink)}
+.page-h h1{font-size:20px;font-weight:700}
+.page-h .sub{font-size:12px;color:var(--ink-soft)}
+.page-h .seas{margin-left:auto;display:flex;gap:6px}
+.page-h .seas button{border:1px solid var(--ink);background:var(--paper);padding:3px 10px;font-size:12px}
+.page-h .seas button.on{background:var(--ink);color:var(--paper)}
+.stage{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:8px}
+.cap{font-size:12px;color:var(--ink-soft)}
+.cap b{color:var(--ink);font-weight:700;margin-right:6px}
+.why{width:250px;font-size:12px;line-height:1.7;color:var(--ink-soft);border-left:1px solid var(--hair);padding-left:14px}
+.why b{color:var(--ink)}
+.why p+p{margin-top:8px}
+
+/* ===== 中控小窗：唯一一层框 ===== */
+.win{width:360px;background:var(--paper);border:1px solid var(--ink);position:relative}
+.tb{height:32px;display:flex;align-items:center;padding:0 4px 0 14px;font-size:12px;color:var(--ink-soft);-webkit-app-region:drag;user-select:none}
+.tb .st{margin-left:8px}
+.tb .st i{display:inline-block;width:6px;height:6px;background:var(--acc2);margin-right:5px;vertical-align:1px}
+.tb .sp{flex:1}
+.tb button{-webkit-app-region:no-drag;border:0;background:none;width:30px;height:28px;font-size:14px;color:var(--ink-soft)}
+.tb button:hover{background:var(--ink);color:var(--paper)}
+.tb button.x:hover{background:var(--acc);color:var(--on-acc)}
+.bd{padding:6px 20px 20px}
+
+/* 当前这件事：全窗唯一一块墨渍 */
+.now{position:relative;display:inline-block;font-size:20px;font-weight:700;color:var(--on-acc);padding:2px 6px;margin:6px 0 2px 6px;isolation:isolate}
+.now svg{position:absolute;z-index:-1;shape-rendering:crispEdges}
+.now svg rect{fill:var(--acc)}
+.lbl{font-size:12px;color:var(--ink-soft)}
+.big{font:56px/1 var(--mono);letter-spacing:-1px;margin:14px 0 10px;font-variant-numeric:tabular-nums}
+.prog{height:3px;background:color-mix(in srgb,var(--ink) 14%,transparent);position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft);margin-top:6px;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-direction:column;gap:8px;margin-top:20px}
+.b{height:40px;border:1px solid var(--ink);background:var(--paper);font-size:14px}
+.b:hover{background:color-mix(in srgb,var(--ink) 8%,var(--paper))}
+.b.p{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:700}
+.b.p:hover{filter:brightness(.94)}
+.row2{display:flex;gap:8px}.row2 .b{flex:1}
+
+/* 岔路：回程栈 */
+.trail{margin-top:16px;font-size:14px;line-height:1.9}
+.trail .t{display:flex;align-items:baseline;gap:8px;color:var(--ink-soft)}
+.trail .t span{flex:1}
+.trail .t em{font-style:normal;font:12px var(--mono)}
+.trail .t.cur{color:var(--ink)}
+.trail .t:nth-child(2){padding-left:14px}.trail .t:nth-child(3){padding-left:28px}
+
+/* 空闲：开始一件事 */
+.q{width:100%;border:0;border-bottom:1px solid var(--ink);background:none;font:20px/1.4 var(--sans);color:var(--ink);padding:10px 0 8px;outline:none}
+.q::placeholder{color:color-mix(in srgb,var(--ink-soft) 70%,transparent)}
+.seg{display:flex;margin-top:18px;border:1px solid var(--ink)}
+.seg button{flex:1;height:34px;border:0;background:none;font:14px var(--mono)}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.more{display:block;margin-top:10px;border:0;background:none;padding:0;font-size:12px;color:var(--ink-soft);text-align:left}
+.more:hover{color:var(--ink)}
+.opts{font-size:12px;color:var(--ink-soft);margin-top:8px;display:none}
+.opts.open{display:block}
+.opts .lv{display:flex;gap:12px;margin-top:4px}
+.opts .lv span.on{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.fold{margin-top:18px;border-top:1px solid var(--hair);padding-top:10px;font-size:12px;color:var(--ink-soft);display:flex;justify-content:space-between}
+
+/* 回顾 */
+.emb{display:flex;gap:16px;align-items:center;margin-top:10px}
+.emb canvas{image-rendering:pixelated;width:132px;height:132px}
+.tot{font:56px/1 var(--mono);letter-spacing:-1px}
+.kv{font-size:12px;color:var(--ink-soft);margin-top:8px;line-height:1.8}
+.kv b{color:var(--ink);font:12px var(--mono)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:18px;text-align:center;font-size:12px;color:var(--ink-soft)}
+.wk canvas{image-rendering:pixelated;width:40px;height:40px;display:block;margin:0 auto 2px}
+.wk .td{color:var(--ink);font-weight:700}
+.wk .nil{width:40px;height:40px;margin:0 auto 2px;display:flex;align-items:center;justify-content:center}
+
+/* “⋯”菜单 */
+.menu{position:absolute;right:34px;top:30px;width:190px;background:var(--paper);border:1px solid var(--ink);z-index:9;font-size:14px;display:none}
+.menu.open{display:block}
+.menu div{padding:7px 12px;display:flex;justify-content:space-between}
+.menu div:hover{background:var(--ink);color:var(--paper)}
+.menu div small{font-size:12px;opacity:.7}
+.menu hr{border:0;border-top:1px solid var(--hair);margin:0}
+.menu .sw{display:flex;gap:6px;padding:8px 12px}
+.menu .sw i{width:22px;height:14px;border:1px solid var(--ink);display:block}
+
+/* 状态切换：局部刷新一次（反相 → 网点 → 清） */
+.rf{position:absolute;inset:0;pointer-events:none;animation:rf .36s steps(1) both}
+@keyframes rf{0%{background:var(--ink)}33%{background:radial-gradient(var(--ink) 1px,transparent 1.5px) 0 0/4px 4px}66%,100%{background:none}}
+@media (prefers-reduced-motion:reduce){.rf{display:none}}
+</style>
+</head>
+<body>
+<div class="page-h">
+  <h1>06 简化模式</h1>
+  <span class="sub">中控小窗 · 360 宽 · 高度随内容 · 默认就是这个，组件画板收进“⋯ → 画板视图”</span>
+  <div class="seas"><button data-s="s1" class="on">纹样</button><button data-s="s2">赤青撞墨</button><button data-s="s3">雾紫</button></div>
+</div>
+
+<div class="stage">
+  <div class="col"><div class="cap"><b>1 空闲</b>还没开始</div><div class="win" id="w1"></div></div>
+  <div class="col"><div class="cap"><b>2 专注</b>主线上，静止不动</div><div class="win" id="w2"></div></div>
+  <div class="col"><div class="cap"><b>3 岔路</b>多一条回程栈</div><div class="win" id="w3"></div></div>
+  <div class="col"><div class="cap"><b>4 回顾</b>“⋯”或收尾后展开</div><div class="win" id="w4"></div></div>
+  <div class="why">
+    <p><b>删掉了：</b>点阵底、每格标题栏和 ×、英文小标题、回纹角饰、硬阴影、多余的墨渍和四角控制点、空着的组件。</p>
+    <p><b>为什么：</b>它们不传递信息，却让眼睛在同一个名字之间来回找；专注时只需要“做什么、还剩多久、下一步按哪个”。</p>
+    <p><b>留下的：</b>一层框、季节色（主色只给当前这件事和主按钮）、等宽数字、状态变化时那一下局部刷新。预设、季节、添加组件都收进右上角“⋯”。</p>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const tb=(st)=>`<div class="tb"><span>一事一毕</span><span class="st">${st}</span><span class="sp"></span><button class="dots" title="更多">⋯</button><button title="最小化">–</button><button class="x" title="关闭（藏到托盘）">×</button></div>
+<div class="menu"><div>专注 <small>当前</small></div><div>回顾</div><div>画板视图 <small>可拖动组件</small></div><hr><div>添加组件…</div><div>放行规则…</div><hr><div class="sw"><i style="background:linear-gradient(90deg,#e2532b 33%,#2e7b70 0 66%,#f1e6cf 0)"></i><i style="background:linear-gradient(90deg,#ff2f63 33%,#08d9d6 0 66%,#eaeaea 0)"></i><i style="background:linear-gradient(90deg,#752848 33%,#90acc6 0 66%,#dee2f2 0)"></i></div></div>`;
+
+// 像素墨渍：只盖当前这件事
+function blob(w,h,seed){let s=seed;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const px=4,pad=7,W=w+pad*2,H=h+pad*2;
+  const L=[[W/2,H/2,W/2-4,H/2-3],[W*(.2+rnd()*.2),H*(.35+rnd()*.3),W*.28,H*.46],[W*(.6+rnd()*.2),H*(.4+rnd()*.3),W*.3,H*.46]];let r='';
+  for(let y=0;y<H;y+=px)for(let x=0;x<W;x+=px){let d=9;for(const[cx,cy,rx,ry]of L){const dx=(x+px/2-cx)/rx,dy=(y+px/2-cy)/ry;d=Math.min(d,dx*dx+dy*dy);}const n=rnd();if(d<.85+n*.25)r+=`<rect x="${x}" y="${y}" width="4" height="4"/>`;}
+  return `<svg width="${W}" height="${H}" style="left:${-pad}px;top:${-pad}px">${r}</svg>`;}
+function inkAll(){document.querySelectorAll('.now').forEach(e=>{e.querySelector('svg')?.remove();e.insertAdjacentHTML('afterbegin',blob(e.offsetWidth,e.offsetHeight,e.textContent.length*37+11));});}
+
+function render(){
+  $('#w1').innerHTML=tb('')+`<div class="bd">
+    <input class="q" placeholder="这件事是？">
+    <div class="seg"><button>25′</button><button class="on">50′</button><button>90′</button><button>自定义</button></div>
+    <button class="more" data-more>提醒：轻提示 · 应用和网站自动记 ▾</button>
+    <div class="opts"><div class="lv"><span>观察</span><span class="on">轻提示</span><span>坚定</span><span>严格</span></div></div>
+    <div class="btns"><button class="b p">开始</button></div>
+    <div class="fold"><span>稍后清单 1</span><span>▸</span></div></div>`;
+  $('#w2').innerHTML=tb('<i></i>主线')+`<div class="bd">
+    <div class="lbl">现在做</div><span class="now">写完报告第 3 节</span>
+    <div class="big">18:33</div>
+    <div class="prog"><i style="width:59%"></i></div>
+    <div class="meta"><span>剩余 · 共 45′</span><span>17:41 开始</span></div>
+    <div class="btns"><button class="b p">完成</button><div class="row2"><button class="b">我被打断了</button><button class="b">暂停 10 分钟</button></div></div></div>`;
+  $('#w3').innerHTML=tb('<i style="background:var(--acc)"></i>岔路 1 层')+`<div class="bd">
+    <div class="lbl">现在做（岔路）</div><span class="now">回导师消息</span>
+    <div class="big">04:07</div>
+    <div class="prog"><i style="width:59%"></i></div>
+    <div class="meta"><span>岔路剩余 · 共 10′</span><span>主线还剩 18:33</span></div>
+    <div class="trail"><div class="t"><span>主线 · 写完报告第 3 节</span><em>暂停</em></div><div class="t cur"><span>└ 回导师消息</span><em>04:07</em></div></div>
+    <div class="btns"><button class="b p">岔路完成，回主线</button><div class="row2"><button class="b">我被打断了</button><button class="b">暂停 10 分钟</button></div></div></div>`;
+  $('#w4').innerHTML=tb('回顾')+`<div class="bd">
+    <div class="lbl">今天 · 12 月 12 日</div>
+    <div class="emb"><canvas id="today"></canvas><div><div class="tot">1:54</div><div class="kv">完成 <b>3</b> 件 · 岔路 <b>2</b><br>拉回 <b>3</b> 次 · 按时 <b>67%</b></div></div></div>
+    <div class="wk" id="wk"></div>
+    <div class="btns"><div class="row2"><button class="b p">复制分享图</button><button class="b">保存图片</button></div></div></div>`;
+  const days=['一','二','三','四','五','六','日'],vals=['4:15','2:42','4:22','0:00','1:54','',''];
+  $('#wk').innerHTML=days.map((d,i)=>`<div class="${i===4?'td':''}">${vals[i]&&vals[i]!=='0:00'?`<canvas data-i="${i}"></canvas>`:'<div class="nil">·</div>'}${d}<br>${vals[i]||'—'}</div>`).join('');
+  drawEmb($('#today'),66,[[1,.35],[.7,.2],[.45,.5]],0);
+  document.querySelectorAll('#wk canvas').forEach(c=>{const i=+c.dataset.i;drawEmb(c,40,[[.9-i*.05,.3+i*.04],[.6,.18+i*.03]],i*.3);});
+  requestAnimationFrame(inkAll);
+}
+// 抖动纹章（同 05，Bayer 4×4，季节色）
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function drawEmb(cv,L,spec,rot){const c=document.createElement('canvas');c.width=c.height=L;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,L,L);g.translate(L/2,L/2);const R=L*.38,P=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r];
+  const gr=g.createRadialGradient(0,0,0,0,0,R);gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(.6,'rgba(0,0,0,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,R,0,7);g.fill();
+  g.strokeStyle='#000';g.lineWidth=Math.max(1,L/60);
+  for(let k=0;k<6;k++){const a=k*Math.PI/3-Math.PI/2+rot;for(const[l,w]of spec){const r=l*R*1.3;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(...P(a-w,r),...P(a+w,r),0,0);g.stroke();}}
+  const d=g.getImageData(0,0,L,L).data;cv.width=cv.height=L;const o=cv.getContext('2d'),out=o.createImageData(L,L);
+  const H=h=>h.replace('#','').match(/\w\w/g).map(x=>parseInt(x,16));const INK=H(css('--ink')),PAP=H(css('--paper')),A=H(css('--acc')),A2=H(css('--acc2'));
+  for(let y=0;y<L;y++)for(let x=0;x<L;x++){const i=(y*L+x)*4,t=(BAYER[(y%4)*4+x%4]+.5)/16,on=d[i]/255<t,rr=Math.hypot(x-L/2,y-L/2);
+    let col=on?INK:PAP;if(on&&rr>R*.86&&rr<R*1.22)col=A2;if(on&&rr<L*.05)col=A;out.data.set([...col,255],i);}
+  o.putImageData(out,0,0);}
+
+// 交互：季节、⋯ 菜单、时间盒、提醒展开、按钮 → 局部刷新一次
+function season(s){document.documentElement.dataset.season=s;document.querySelectorAll('.seas button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));render();}
+document.addEventListener('click',e=>{
+  const s=e.target.closest('.seas button');if(s)return season(s.dataset.s);
+  const dots=e.target.closest('.dots');document.querySelectorAll('.menu').forEach(m=>{if(!dots||!m.parentNode.contains(dots))m.classList.remove('open');});
+  if(dots)return dots.closest('.win').querySelector('.menu').classList.toggle('open');
+  const sg=e.target.closest('.seg button');if(sg){sg.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===sg));return;}
+  if(e.target.closest('[data-more]'))return e.target.closest('.bd').querySelector('.opts').classList.toggle('open');
+  const b=e.target.closest('.b');if(b){const w=b.closest('.win');w.querySelector('.rf')?.remove();w.insertAdjacentHTML('beforeend','<i class="rf"></i>');}
+});
+const qp=new URLSearchParams(location.search);season(qp.get('season')||'s1');
+if(qp.get('menu'))document.querySelector('#w'+qp.get('menu')+' .menu').classList.add('open');
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+﻿参数,值,说明
+font-sans,"""Microsoft YaHei UI"", ""Microsoft YaHei"", ""PingFang SC"", system-ui, sans-serif",正文字体
+font-mono,"""Cascadia Mono"", Consolas, ""Microsoft YaHei UI"", monospace",等宽数字：计时、统计、标签
+fs-1,12px,最小字：说明、标签
+fs-2,14px,正文
+fs-3,20px,卡片标题
+fs-4,40px,大数字（统计卡）
+fs-5,56px,特大数字（计时）
+radius,2px,圆角：近乎直角，像墨水屏的线框
+radius-pill,999px,只给灵动岛（形状不变）
+line,1px,细线框
+line-strong,1.5px,当前项、选中项的线框
+dot-size,3px,抖动网点的格子大小
+refresh-ms,280ms,局部刷新：柔和渐隐的时长（只在开始、回到主线、做完、新组件出现时）
+refresh-dot-alpha,10%,局部刷新：渐隐那层墨点的浓度（越小越淡）

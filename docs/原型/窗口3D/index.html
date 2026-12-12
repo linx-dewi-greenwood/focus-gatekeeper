@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 中控 · 异世界窗口原型 v4</title>
+<style>
+  :root { --olive: #8d8f4a; --olive-d: #7f813f; --ink: #2e2c1a; --ink-soft: rgba(46,44,26,.62); --paper: none; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { font: 14px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", system-ui, sans-serif;
+    color: var(--ink); display: grid; place-items: center; overflow: hidden; }
+  /* 浏览器预览才有的假桌面；Electron 透明窗口里是你的真实壁纸 */
+  body.browser { background: linear-gradient(135deg, #a9bccb, #577287 60%, #2b3c4a); }
+  .desk-note { position: fixed; left: 16px; bottom: 12px; font-size: 12px; color: rgba(255,255,255,.8); text-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  body:not(.browser) .desk-note { display: none; }
+  .paper { background-color: var(--olive); background-image: var(--paper); background-size: 600px 360px; }
+
+  /* ---------- 窗口：微倾 + 跟随鼠标（Tear Ticket 的倾斜） ---------- */
+  .stage { perspective: 1000px; }
+  .portal { --w: 600px; --h: 360px; position: relative; padding: 0 116px; transform: rotate(-3deg); will-change: transform; }
+  .pane { position: relative; z-index: 2; width: var(--w); height: var(--h); border-radius: 10px; padding: 10px;
+    box-shadow: 0 0 0 1px rgba(46,44,26,.35), 0 22px 50px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.2); }
+  .view { position: relative; width: 100%; height: 100%; border-radius: 4px; overflow: hidden; background: #efeee4;
+    box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: var(--grain); mix-blend-mode: multiply; opacity: .55; }
+  .grip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 160px; height: 10px; z-index: 5; cursor: move; -webkit-app-region: drag; }
+  .quit { position: absolute; top: -3px; right: 6px; z-index: 6; border: 0; background: none; color: var(--ink); font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .2s; padding: 0; }
+  .portal:hover .quit { opacity: .7; } body.browser .quit { display: none; }
+  .status { position: absolute; left: 14px; right: 14px; bottom: 10px; z-index: 3; pointer-events: none;
+    display: flex; align-items: baseline; gap: 10px; color: var(--ink); will-change: transform; }
+  .status .what { font-size: 13px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .status .left { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 900; }
+
+  /* ---------- 标签：横向长条票根，不对称地插在窗格两侧 ---------- */
+  .tabs { position: absolute; top: 0; bottom: 0; left: 116px; width: var(--w); z-index: 1; pointer-events: none; }
+  .tk { --len: 132px; --vis: 80px; --seam: 7px; position: absolute; top: var(--y); height: 30px; width: var(--len);
+    pointer-events: auto; transition: transform .26s cubic-bezier(.22,1,.36,1); }
+  .tk.l { left: calc(-1 * var(--vis)); transform: translateX(calc(var(--vis) + 8px)) rotate(var(--r)); transform-origin: 100% 50%; }
+  .tk.r { right: calc(-1 * var(--vis)); transform: translateX(calc(-1 * var(--vis) - 8px)) rotate(var(--r)); transform-origin: 0 50%; }
+  .portal:hover .tk, .portal.booted.peek .tk, .tk.torn { transform: translateX(0) rotate(var(--r)); }
+  .portal:not(.booted) .tk { visibility: hidden; }
+  .tk:nth-child(2) { transition-delay: .03s; } .tk:nth-child(3) { transition-delay: .06s; } .tk:nth-child(4) { transition-delay: .09s; }
+  /* 票根（可撕下的部分）和留在窗格下面的底座 */
+  .tk .stub, .tk .base { position: absolute; top: 0; height: 100%; box-shadow: 0 1px 0 rgba(46,44,26,.25); }
+  .tk.l .stub { left: 0; width: calc(var(--vis) - var(--seam)); border-radius: 5px 0 0 5px;
+    -webkit-mask: radial-gradient(circle 4.5px at 100% 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 4.5px at 100% 100%, #0000 98%, #000) bottom/100% 51% no-repeat; }
+  .tk.l .base { right: 0; width: calc(var(--len) - var(--vis) + var(--seam));
+    -webkit-mask: radial-gradient(circle 4.5px at 0 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 4.5px at 0 100%, #0000 98%, #000) bottom/100% 51% no-repeat; }
+  .tk.r .stub { right: 0; width: calc(var(--vis) - var(--seam)); border-radius: 0 5px 5px 0;
+    -webkit-mask: radial-gradient(circle 4.5px at 0 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 4.5px at 0 100%, #0000 98%, #000) bottom/100% 51% no-repeat; }
+  .tk.r .base { left: 0; width: calc(var(--len) - var(--vis) + var(--seam));
+    -webkit-mask: radial-gradient(circle 4.5px at 100% 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 4.5px at 100% 100%, #0000 98%, #000) bottom/100% 51% no-repeat; }
+  .tk .stub { display: flex; align-items: center; justify-content: center; gap: 6px; cursor: grab; user-select: none; touch-action: none;
+    font-weight: 900; font-size: 14px; letter-spacing: 2px; color: var(--ink); will-change: transform; }
+  .tk .stub small { font-size: 9px; font-weight: 700; letter-spacing: 0; opacity: .6; }
+  .tk .stub:hover { filter: brightness(1.05); }
+  /* 齿孔 */
+  .tk .perf { position: absolute; top: 5px; bottom: 5px; width: 3px; pointer-events: none;
+    background: radial-gradient(circle, var(--ink) 1.1px, transparent 1.5px) center top / 3px 4.5px repeat-y; opacity: .55; }
+  .tk.l .perf { left: calc(var(--vis) - var(--seam) - 1.5px); } .tk.r .perf { right: calc(var(--vis) - var(--seam) - 1.5px); }
+  .tk svg.fib { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); overflow: visible; pointer-events: none; }
+  /* 撕下后：底座留下毛边 */
+  .tk.torn .perf { display: none; }
+  .tk.torn.l .base { clip-path: var(--rag); } .tk.torn.r .base { clip-path: var(--rag); }
+
+  /* ---------- 撕下来的票：放大，不规则地叠放在窗格上 ---------- */
+  .tickets { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .ticket { position: absolute; width: 360px; min-height: 210px; pointer-events: auto; display: flex;
+    box-shadow: 0 10px 28px rgba(0,0,0,.28), 0 1px 2px rgba(0,0,0,.3); border-radius: 6px;
+    -webkit-mask: radial-gradient(circle 9px at calc(100% - 56px) 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 56px) 100%, #0000 98%, #000) bottom/100% 51% no-repeat;
+    transform-origin: 50% 50%; }
+  .ticket .main { flex: 1; padding: 14px 16px 14px 18px; max-height: 300px; overflow: auto; }
+  .ticket .side { width: 56px; border-left: 2px dotted rgba(46,44,26,.5); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 0; }
+  .ticket .side b { font-size: 15px; font-weight: 900; line-height: 1.15; display: flex; flex-direction: column; align-items: center; }
+  .ticket .side span { font-size: 9px; font-weight: 700; letter-spacing: 1px; opacity: .65; writing-mode: vertical-rl; }
+  .ticket h2 { margin: 0 0 8px; font-size: 20px; font-weight: 900; letter-spacing: 1px; display: flex; align-items: center; filter: url(#rough); }
+  .ticket h2 .x { margin-left: auto; background: none; border: 0; color: var(--ink); cursor: pointer; font-size: 18px; filter: none; }
+  .muted { color: var(--ink-soft); font-size: 12px; }
+  .line { border: 1.5px solid var(--ink); border-radius: 4px; padding: 6px 9px; margin-bottom: 6px; background: rgba(239,238,228,.14); }
+  .line.detour { margin-left: 12px; border-style: dashed; }
+  .line .top { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-soft); }
+  .line .title { font-weight: 800; }
+  .t { font-variant-numeric: tabular-nums; font-weight: 900; color: var(--ink); font-size: 13px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .btn { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); border-radius: 4px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .btn:hover { background: rgba(46,44,26,.08); }
+  .btn.primary { background: var(--ink); color: #d9dba0; }
+  .btn.wide { width: 100%; margin-top: 12px; padding: 8px; font-size: 14px; letter-spacing: 4px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; padding: 5px 0; border-top: 1.5px dotted rgba(46,44,26,.4); font-size: 13px; font-weight: 600; }
+  .k { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; }
+  .k div { border: 1.5px solid var(--ink); border-radius: 4px; padding: 4px; text-align: center; }
+  .k b { display: block; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; gap: 5px; align-items: flex-end; height: 60px; margin-top: 10px; }
+  .bars i { flex: 1; background: var(--ink); border-radius: 2px 2px 0 0; }
+  .bars i.z { background: rgba(46,44,26,.2); }
+  label.f { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); margin: 8px 0 4px; }
+  input.in { width: 100%; border: 1.5px solid var(--ink); background: rgba(239,238,228,.25); color: var(--ink); border-radius: 4px; padding: 6px 9px; font: inherit; font-weight: 700; }
+  input.in::placeholder { color: rgba(46,44,26,.45); }
+  input.in:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .chips { display: flex; gap: 5px; } .chip { border: 1.5px solid var(--ink); background: none; color: var(--ink); border-radius: 999px; padding: 2px 11px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .chip.on { background: var(--ink); color: #d9dba0; }
+  .seedspot { font-size: 12px; color: var(--ink-soft); margin-top: 10px; border-top: 1.5px dotted rgba(46,44,26,.4); padding-top: 8px; }
+
+  /* ---------- 开机动画：牛皮纸 + 粗墨字 + 定格动画抖动，最后整张纸被撕开 ---------- */
+  .boot { position: absolute; inset: 0; z-index: 8; border-radius: 10px; overflow: hidden; cursor: pointer; }
+  .boot .sheet { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 10px; }
+  .logo { position: relative; width: 320px; height: 220px; filter: url(#rough); }
+  .logo .ch { position: absolute; font-weight: 900; font-size: 92px; line-height: 1; color: var(--ink); -webkit-text-stroke: 3px var(--ink);
+    opacity: 0; transform: scale(.4) rotate(var(--cr)); }
+  .logo .amp { position: absolute; font-size: 30px; font-weight: 900; color: var(--ink); opacity: 0; transform: rotate(-12deg); }
+  .logo svg { position: absolute; overflow: visible; }
+  .logo .tag { position: absolute; left: 92px; top: 196px; font-size: 13px; font-weight: 800; line-height: 1.25; white-space: pre; opacity: 0; filter: none; }
+  .boot.play .ch { animation: pop .34s steps(3, end) forwards; animation-delay: var(--d); }
+  .boot.play .amp { animation: pop2 .3s steps(2, end) forwards; animation-delay: .62s; }
+  .boot.play .tag { animation: tagIn .5s steps(4, end) forwards; animation-delay: 1.45s; }
+  .boot.play .twig { animation: twig .4s steps(3, end) forwards; animation-delay: .5s; }
+  .boot.play .leaf { animation: leaf .45s steps(3, end) forwards; animation-delay: var(--d); }
+  .twig { transform: translateX(-40px); opacity: 0; } .leaf { transform: scale(0); opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes pop { 0% { opacity: 1; transform: scale(1.35) rotate(calc(var(--cr) + 6deg)); } 60% { opacity: 1; transform: scale(.92) rotate(var(--cr)); } 100% { opacity: 1; transform: scale(1) rotate(var(--cr)); } }
+  @keyframes pop2 { from { opacity: 1; transform: scale(1.6) rotate(-30deg); } to { opacity: 1; transform: scale(1) rotate(-12deg); } }
+  @keyframes tagIn { from { opacity: 1; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+  @keyframes twig { to { transform: none; opacity: 1; } }
+  @keyframes leaf { 0% { opacity: 1; transform: scale(0); } 60% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
+  .boot .half { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.55,0,.35,1), opacity .6s; }
+  .boot.tear .half.a { transform: translate(-6px, -78%) rotate(-4deg); opacity: .0; }
+  .boot.tear .half.b { transform: translate(8px, 82%) rotate(3deg); opacity: .0; }
+
+  /* 开始一件事 → 像电视熄屏一样收到中间 */
+  .portal.off .tabs, .portal.off .tickets { visibility: hidden; }
+  .portal.off .pane { animation: crt-off .5s cubic-bezier(.6,0,.4,1) forwards; pointer-events: none; }
+  @keyframes crt-off {
+    0%   { clip-path: inset(0 0 0 0 round 10px); filter: brightness(1); }
+    45%  { clip-path: inset(49.4% 0 49.4% 0 round 2px); filter: brightness(1.8) contrast(.7); }
+    80%  { clip-path: inset(49.4% 49% 49.4% 49% round 2px); filter: brightness(2.2); opacity: 1; }
+    100% { clip-path: inset(50% 50% 50% 50%); opacity: 0; }
+  }
+  .portal.on .pane { animation: crt-on .35s ease-out; }
+  @keyframes crt-on { 0% { clip-path: inset(49.4% 0 49.4% 0); } 100% { clip-path: inset(0 0 0 0 round 10px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .portal.off .pane { animation: fade .2s forwards; } .portal.on .pane { animation: none; }
+    .boot.play .ch, .boot.play .amp, .boot.play .tag, .boot.play .twig, .boot.play .leaf { animation-duration: .01s; animation-delay: 0s; }
+  }
+  @keyframes fade { to { opacity: 0; } }
+  .reopen { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); display: none; text-align: center; color: #f0f0f0; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .reopen.show { display: block; }
+  .reopen .btn { margin-top: 10px; color: #fff; border-color: #fff; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6"/></filter>
+</svg>
+<div class="stage"><div class="portal" id="portal">
+  <div class="tabs" id="tabs"></div>
+  <div class="pane paper" id="pane">
+    <div class="view" id="view">
+      <div class="status"><span class="what" id="what">广场还空着 · 撕下「主线」开始一件事</span><span class="left" id="left"></span></div>
+    </div>
+    <div class="grip" title="拖这里移动窗口"></div>
+    <button class="quit" title="关闭预览" onclick="window.close()">×</button>
+    <div class="tickets" id="tickets"></div>
+    <div class="boot" id="boot" title="点击跳过"></div>
+  </div>
+</div></div>
+<div class="reopen" id="reopen">中控已收起，专注中不打扰你<br><span>（真实中控里：点托盘图标或灵动岛重新打开）</span><br><button class="btn" id="reopenBtn">示意：重新打开中控</button></div>
+<div class="desk-note">浏览器预览：背景是假的桌面（双击「透明窗口预览.bat」看真实壁纸）。刷新可重看开机动画 · 把标签往外拽或直接点一下就能撕下 · 数据都是示例</div>
+<script src="city.js"></script>
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!/Electron/.test(navigator.userAgent)) document.body.classList.add('browser');
+const portal = document.getElementById('portal'), pane = document.getElementById('pane'), view = document.getElementById('view');
+const city = window.createCity(view);
+view.insertBefore(view.querySelector('canvas'), view.firstChild);
+
+/* ---------- 纸张纹理：橄榄绿牛皮纸 + 竖向纤维 + 斑点（程序生成） ---------- */
+(() => {
+  const c = document.createElement('canvas'); c.width = 600; c.height = 360; const g = c.getContext('2d');
+  g.fillStyle = '#8d8f4a'; g.fillRect(0, 0, 600, 360);
+  for (let x = 0; x < 600; x += 2 + Math.random() * 10) {     // 瓦楞纸那样的竖向条纹
+    g.fillStyle = `rgba(${Math.random() < .5 ? '60,60,20' : '190,190,120'},${Math.random() * .06})`; g.fillRect(x, 0, 1 + Math.random() * 3, 360); }
+  for (let i = 0; i < 9000; i++) { const d = Math.random() < .55; g.fillStyle = d ? `rgba(50,48,22,${Math.random() * .22})` : `rgba(210,210,150,${Math.random() * .16})`;
+    g.fillRect(Math.random() * 600, Math.random() * 360, Math.random() * 1.8 + .3, Math.random() * 1.8 + .3); }
+  for (let i = 0; i < 26; i++) { const x = Math.random() * 600, y = Math.random() * 360, r = 10 + Math.random() * 60, s = g.createRadialGradient(x, y, 0, x, y, r);
+    s.addColorStop(0, `rgba(60,60,25,${Math.random() * .07})`); s.addColorStop(1, 'rgba(60,60,25,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(45,43,20,${.15 + Math.random() * .25})`; g.lineWidth = .6; g.beginPath(); let x = Math.random() * 600, y = Math.random() * 360; g.moveTo(x, y);
+    for (let k = 0; k < 3; k++) { x += Math.random() * 6 - 3; y += Math.random() * 6 - 3; g.lineTo(x, y); } g.stroke(); }   // 纸屑纤维
+  document.documentElement.style.setProperty('--paper', `url(${c.toDataURL()})`);
+  const n = document.createElement('canvas'); n.width = n.height = 200; const h = n.getContext('2d');   // 城市画面上叠的细颗粒
+  for (let i = 0; i < 2600; i++) { h.fillStyle = `rgba(60,58,30,${Math.random() * .16})`; h.fillRect(Math.random() * 200, Math.random() * 200, 1, 1); }
+  document.documentElement.style.setProperty('--grain', `url(${n.toDataURL()})`);
+})();
+
+/* ---------- 卡片倾斜（Tear Ticket）：底角 -3°，鼠标靠近时弹簧跟随 ---------- */
+let tiltOn = true;
+(() => {
+  const statusEl = document.querySelector('.status');
+  const MAX = 7, REACH = 260, K = 220, C = 24, M = .6;
+  let gx = 0, gy = 0, x = 0, y = 0, vx = 0, vy = 0, prevT = performance.now();
+  addEventListener('pointermove', e => {
+    if (!tiltOn) { gx = gy = 0; return; }
+    const r = pane.getBoundingClientRect();
+    gy = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2 + REACH))) * MAX;
+    gx = -Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2 + REACH))) * MAX;
+  });
+  document.addEventListener('pointerleave', () => { gx = gy = 0; });
+  if (reduce) return;
+  (function loop(t) {
+    let dt = Math.min(.1, (t - prevT) / 1000); prevT = t;
+    for (const h = 1 / 240; dt > 0; dt -= h) { const s = Math.min(h, dt);
+      vx += ((-K * (x - gx) - C * vx) / M) * s; x += vx * s; vy += ((-K * (y - gy) - C * vy) / M) * s; y += vy * s; }
+    portal.style.transform = `rotate(-3deg) rotateX(${x.toFixed(3)}deg) rotateY(${y.toFixed(3)}deg)`;
+    statusEl.style.transform = `translate(${(y * .15).toFixed(2)}px, ${(-x * .15).toFixed(2)}px)`;
+    requestAnimationFrame(loop);
+  })(prevT);
+})();
+
+/* ---------- 开机动画 ---------- */
+const boot = document.getElementById('boot');
+(() => {
+  // 「一事 / 一毕」：第二个「一」换成一根横放的枝条，上面冒出两片叶子（呼应“种下一颗种子”）
+  const logo = `<div class="logo">
+      <span class="ch" style="left:4px;top:6px;--d:.05s;--cr:-2deg">一</span>
+      <span class="ch" style="left:100px;top:0;--d:.18s;--cr:3deg">事</span>
+      <span class="amp" style="left:58px;top:116px">&amp;</span>
+      <svg class="twig" style="left:92px;top:128px" width="92" height="60" viewBox="0 0 92 60">
+        <path d="M0 44 C 24 37, 56 40, 92 35 L 92 49 C 58 53, 26 51, 1 57 Z" fill="#2e2c1a"/>
+        <g class="leaf" style="--d:.9s"><path d="M78 38 C 78 30, 79 24, 81 19" stroke="#2e2c1a" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+        <g class="leaf" style="--d:1.05s"><path d="M80 22 C 72 13, 63 15, 61 20 C 67 25, 75 25, 80 22 Z" fill="#2e2c1a"/></g>
+        <g class="leaf" style="--d:1.18s"><path d="M81 20 C 86 10, 95 10, 97 14 C 93 20, 86 22, 81 20 Z" fill="#2e2c1a"/></g>
+      </svg>
+      <span class="ch" style="left:196px;top:104px;--d:.34s;--cr:-3deg">毕</span>
+      <div class="tag">一次只做一件事。\n做完，再下一件。</div>
+    </div>`;
+  boot.innerHTML = `<div class="sheet paper">${logo}</div>`;
+  let jitter, done = false;
+  function stopMotion() {   // 定格动画的“抖”：每 125ms 换一帧
+    const lg = boot.querySelector('.logo'); if (!lg || reduce) return;
+    jitter = setInterval(() => { lg.style.transform = `translate(${(Math.random() - .5) * 2.4}px, ${(Math.random() - .5) * 2.4}px) rotate(${(Math.random() - .5) * .9}deg)`;
+      boot.querySelector('.sheet').style.backgroundPosition = `${Math.random() * 6}px ${Math.random() * 6}px`; }, 125);
+  }
+  function tearAway() {     // 沿一条锯齿线把整张纸撕开，露出窗后的城市
+    if (done) return; done = true; clearInterval(jitter);
+    const sheet = boot.querySelector('.sheet');
+    let pts = [], y0 = 52 + Math.random() * 6;
+    for (let x = 0; x <= 100; x += 2 + Math.random() * 3) pts.push([Math.min(100, x), y0 + (Math.random() - .5) * 5 + Math.sin(x / 9) * 3]);
+    pts.push([100, pts[pts.length - 1][1]]);
+    const line = pts.map(([x, y]) => `${x}% ${y}%`).join(',');
+    const a = sheet.cloneNode(true), b = sheet.cloneNode(true);
+    a.className = 'sheet paper half a'; b.className = 'sheet paper half b';
+    a.style.clipPath = `polygon(0 0, 100% 0, ${pts.slice().reverse().map(([x, y]) => `${x}% ${y}%`).join(',')})`;
+    b.style.clipPath = `polygon(${line}, 100% 100%, 0 100%)`;
+    boot.replaceChildren(a, b); boot.getBoundingClientRect();
+    boot.classList.add('tear');
+    setTimeout(() => { boot.remove(); portal.classList.add('booted', 'peek'); setTimeout(() => portal.classList.remove('peek'), 1400); }, reduce ? 0 : 640);
+  }
+  requestAnimationFrame(() => { boot.classList.add('play'); stopMotion(); });
+  setTimeout(tearAway, reduce ? 600 : 2900);
+  boot.addEventListener('click', tearAway);
+})();
+
+/* ---------- 标签：横向票根，不对称地插入 ---------- */
+const TABS = [
+  { id: 'now',   name: '主线', no: '01', side: 'l', y: 46,  vis: 92, len: 150, r: -1.5 },
+  { id: 'list',  name: '清单', no: '02', side: 'l', y: 228, vis: 66, len: 120, r: 2 },
+  { id: 'stats', name: '统计', no: '03', side: 'r', y: 112, vis: 78, len: 140, r: 1.2 },
+  { id: 'allow', name: '放行', no: '04', side: 'r', y: 276, vis: 58, len: 110, r: -2.2 }
+];
+const tabsEl = document.getElementById('tabs');
+const ragged = side => {   // 撕下后底座上的毛边
+  const pts = []; for (let y = 0; y <= 100; y += 10) pts.push(`${side === 'l' ? Math.random() * 4 : 0}px ${y}%`);
+  if (side === 'l') return `polygon(${pts.join(',')}, 100% 100%, 100% 0)`;
+  const r = []; for (let y = 100; y >= 0; y -= 10) r.push(`calc(100% - ${Math.random() * 4}px) ${y}%`);
+  return `polygon(0 0, 0 100%, ${r.join(',')})`;
+};
+TABS.forEach(t => {
+  const el = document.createElement('div');
+  el.className = `tk ${t.side}`; el.dataset.id = t.id;
+  el.style.cssText = `--y:${t.y}px;--vis:${t.vis}px;--len:${t.len}px;--r:${t.r}deg;--rag:${ragged(t.side)}`;
+  el.innerHTML = `<div class="base paper"></div><div class="stub paper">${t.name}</div><div class="perf"></div><svg class="fib"></svg>`;
+  tabsEl.append(el); t.el = el;
+  wireTear(t);
+});
+
+/* ---------- 撕票：往外拽（或点一下）→ 纤维一根根拉断 → 票根掉落 → 放大成一张票叠在窗上 ---------- */
+function wireTear(t) {
+  const el = t.el, stub = el.querySelector('.stub'), svg = el.querySelector('.fib');
+  const N = 7, out = t.side === 'l' ? -1 : 1;
+  let p = 0, drag = null, anim = null;
+  const hingeTop = Math.random() < .5;                    // 从上角还是下角开始撕
+  const snapAt = Array.from({ length: N }, (_, i) => .18 + (hingeTop ? N - 1 - i : i) / N * .7 + Math.random() * .05);
+  function draw() {
+    const w = stub.offsetWidth, h = el.offsetHeight, seamX = t.side === 'l' ? w : el.offsetWidth - w;
+    const hy = hingeTop ? 0 : h, ang = out * p * 26 * (hingeTop ? 1 : -1) * Math.PI / 180, dx = out * p * 16;
+    stub.style.transformOrigin = `${t.side === 'l' ? '100%' : '0'} ${hingeTop ? '0' : '100%'}`;
+    stub.style.transform = `translateX(${dx}px) rotate(${ang}rad)`;
+    let s = '';
+    for (let i = 0; i < N; i++) {
+      const y = (i + .5) / N * h, k = p / snapAt[i];
+      if (k >= 1) continue;                                  // 已拉断
+      const ry = y - hy, x2 = seamX + dx - ry * Math.sin(ang), y2 = hy + ry * Math.cos(ang);
+      const wdt = (1.7 - 1.1 * k).toFixed(2);
+      s += `<path d="M${seamX + 40} ${y + 40} Q ${(seamX + x2) / 2 + 40} ${(y + y2) / 2 + 40 + 2 * k} ${x2 + 40} ${y2 + 40}" stroke="#2e2c1a" stroke-opacity="${.75 - .3 * k}" stroke-width="${wdt}" fill="none" stroke-linecap="round"/>`;
+    }
+    svg.innerHTML = s;
+  }
+  function finish() {
+    cancelAnimationFrame(anim); svg.innerHTML = '';
+    const from = stub.getBoundingClientRect();
+    // 票根掉落
+    const fall = stub.animate([{ transform: stub.style.transform, opacity: 1 },
+      { transform: stub.style.transform + ` translate(${out * 20}px, 40px) rotate(${out * 25}deg)`, opacity: 0 }], { duration: reduce ? 1 : 260, easing: 'cubic-bezier(.5,0,.9,.5)' });
+    fall.onfinish = () => { el.classList.add('torn'); stub.style.visibility = 'hidden'; stub.style.transform = ''; p = 0; };
+    openTicket(t, from);
+  }
+  function animateTo(target, then) {
+    cancelAnimationFrame(anim);
+    const step = () => { const d = target - p;
+      if (Math.abs(d) < .03) { p = target; draw(); then && then(); return; }
+      p += d * .16 + Math.sign(d) * .012; draw(); anim = requestAnimationFrame(step); };
+    anim = requestAnimationFrame(step);
+  }
+  stub.addEventListener('pointerdown', e => {
+    if (el.classList.contains('torn')) return;
+    drag = { x: e.clientX, moved: false }; stub.setPointerCapture(e.pointerId); stub.style.cursor = 'grabbing'; tiltOn = false;
+  });
+  stub.addEventListener('pointermove', e => {
+    if (!drag) return; const d = (e.clientX - drag.x) * out;
+    if (Math.abs(e.clientX - drag.x) > 3) drag.moved = true;
+    p = Math.max(0, Math.min(1.05, d / 90)); draw();
+    if (p >= 1) { drag = null; finish(); }
+  });
+  const up = () => {
+    if (!drag) return; const moved = drag.moved; drag = null; stub.style.cursor = ''; tiltOn = true;
+    if (!moved || p > .5) animateTo(1, finish);            // 点一下也能撕
+    else animateTo(0);
+  };
+  stub.addEventListener('pointerup', up); stub.addEventListener('pointercancel', up);
+  t.reattach = () => { el.classList.remove('torn'); stub.style.visibility = ''; p = 0; draw();
+    stub.animate([{ opacity: 0, transform: `translateX(${out * 12}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' }); };
+}
+
+/* ---------- 票的内容（示例数据） ---------- */
+let started = false, title = '', mins = 50, left = 0, z = 10;
+const SHEETS = {
+  start: () => `<h2>开始一件事<button class="x" data-close>×</button></h2>
+    <label class="f">现在要做的一件事</label><input class="in" id="ti" placeholder="例如：写完第三章初稿" value="${title}">
+    <label class="f">打算做多久</label><div class="chips">${[25, 50, 90].map(m => `<button class="chip${m === mins ? ' on' : ''}" data-min="${m}">${m} 分钟</button>`).join('')}</div>
+    <button class="btn primary wide" id="go">开始</button>
+    <div class="seedspot">点「开始」= 在广场中央种下一颗种子。</div>`,
+  now: () => `<h2>主线<button class="x" data-close>×</button></h2>
+    <div class="line"><div class="top"><span>主线 · 1 轻提示</span><span class="t"></span></div><div class="title">${title}</div></div>
+    <div class="line detour"><div class="top"><span>岔路 · 紧急不重要</span><span>04:12</span></div><div class="title">回复房东消息</div></div>
+    <div class="btns"><button class="btn primary">我被打断了</button><button class="btn">岔路完成，回去</button><button class="btn">完成主线</button><button class="btn">暂停 10 分钟</button><button class="btn">放弃</button></div>
+    <p class="muted" style="margin:8px 0 0">快捷键 Alt+B 登记岔路 · 置换额度：可用</p>`,
+  list: () => `<h2>清单<button class="x" data-close>×</button></h2>
+    <p class="muted" style="margin:0">下一件事</p><ul><li><span>整理参考文献</span><span class="muted">设为下一件</span></li></ul>
+    <p class="muted" style="margin:8px 0 0">稍后清单（2）</p><ul><li><span>看那篇长文</span><span class="muted">×</span></li><li><span>给朋友回电话</span><span class="muted">×</span></li></ul>`,
+  stats: () => `<h2>统计<button class="x" data-close>×</button></h2>
+    <p class="muted" style="margin:0">本周专注</p><div style="font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1">11<span class="muted"> 小时 </span>40<span class="muted"> 分</span></div>
+    <div class="k"><div><b>14</b><span class="muted">件完成</span></div><div><b>82%</b><span class="muted">岔路已回</span></div><div><b>48′</b><span class="muted">平均一段</span></div></div>
+    <div class="bars"><i style="height:40%"></i><i style="height:72%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:30%"></i><i class="z" style="height:4%"></i><i style="height:62%"></i></div>`,
+  allow: () => `<h2>放行<button class="x" data-close>×</button></h2>
+    <p class="muted" style="margin:0">做这些事时自动放行</p>
+    <ul><li><span>写完第三章初稿 → zotero.exe</span><span class="muted">×</span></li><li><span>写完第三章初稿 → scholar.google.com</span><span class="muted">×</span></li></ul>`
+};
+const ticketsEl = document.getElementById('tickets'), open = new Map();
+const fmtLeft = () => `${String(Math.max(0, left) / 60 | 0).padStart(2, '0')}:${String(Math.max(0, left) % 60).padStart(2, '0')}`;
+function openTicket(t, fromRect) {
+  const tk = document.createElement('div');
+  tk.className = 'ticket paper'; tk.style.zIndex = ++z;
+  const key = t.id === 'now' && !started ? 'start' : t.id;
+  tk.innerHTML = `<div class="main">${SHEETS[key]()}</div><div class="side"><b>${[...t.name].map(c => `<i style="font-style:normal">${c}</i>`).join('')}</b><span>№ ${t.no} · 一事一毕</span></div>`;
+  ticketsEl.append(tk);
+  // 不规则地叠放：随机一点位置和角度，但整体留在窗格中间区域
+  const pr = pane.getBoundingClientRect(), n = open.size;
+  const W = 360, H = tk.offsetHeight, rot = (Math.random() * 2 - 1) * 6 + (t.side === 'l' ? -1.5 : 1.5);
+  const x = (600 - W) / 2 + (t.side === 'l' ? -70 : 70) + (Math.random() - .5) * 70 + (n % 2 ? -1 : 1) * n * 18,
+        y = (360 - H) / 2 + (Math.random() - .5) * 50 + (n % 2 ? 1 : -1) * n * 14;
+  tk.style.left = x + 'px'; tk.style.top = y + 'px';
+  const final = `rotate(${rot}deg)`;
+  const tr = tk.getBoundingClientRect();
+  const sx = fromRect.width / tr.width, dx = (fromRect.left + fromRect.width / 2) - (tr.left + tr.width / 2), dy = (fromRect.top + fromRect.height / 2) - (tr.top + tr.height / 2);
+  tk.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${sx}) rotate(${t.r}deg)`, opacity: .6 },
+    { transform: `translate(0,0) scale(1.04) rotate(${rot * 1.4}deg)`, opacity: 1, offset: .75 }, { transform: final, opacity: 1 }],
+    { duration: reduce ? 1 : 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+  tk.style.transform = final;
+  open.set(t.id, { tk, t });
+  tk.addEventListener('pointerdown', () => { tk.style.zIndex = ++z; });
+  tk.addEventListener('click', e => {
+    if (e.target.matches('[data-close]')) closeTicket(t.id);
+    if (e.target.dataset.min) { mins = +e.target.dataset.min; tk.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === e.target)); }
+    if (e.target.id === 'go') start(tk);
+  });
+  tk.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ti') start(tk); });
+  tk.querySelector('#ti')?.focus();
+  tickText();
+}
+function closeTicket(id, instant) {
+  const o = open.get(id); if (!o) return; open.delete(id);
+  const back = o.t.el.getBoundingClientRect(), tr = o.tk.getBoundingClientRect();
+  const a = o.tk.animate([{ transform: o.tk.style.transform, opacity: 1 },
+    { transform: `translate(${back.left + back.width / 2 - (tr.left + tr.width / 2)}px, ${back.top + back.height / 2 - (tr.top + tr.height / 2)}px) scale(.25) rotate(${o.t.r}deg)`, opacity: 0 }],
+    { duration: instant || reduce ? 1 : 300, easing: 'cubic-bezier(.5,0,.75,0)' });
+  a.onfinish = () => { o.tk.remove(); o.t.reattach(); };
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && open.size) {   // Esc 收起最上面那张
+  const top = [...open.entries()].sort((a, b) => b[1].tk.style.zIndex - a[1].tk.style.zIndex)[0]; closeTicket(top[0]); } });
+
+const reopen = document.getElementById('reopen');
+function start(tk) {
+  title = tk.querySelector('#ti').value.trim() || '写完第三章初稿';
+  started = true; city.setPlanted(true); left = mins * 60; document.getElementById('what').textContent = '主线 · ' + title; tickText();
+  [...open.keys()].forEach(id => closeTicket(id, true));
+  setTimeout(() => { portal.classList.remove('on'); portal.classList.add('off'); }, 120);        // 熄屏收起
+  setTimeout(() => { reopen.classList.add('show'); city.pause(); }, 780);                          // 真实中控：这里隐藏窗口
+}
+document.getElementById('reopenBtn').onclick = () => {
+  reopen.classList.remove('show'); city.resume(); portal.classList.remove('off'); portal.classList.add('on');
+};
+function tickText() { if (!started) return; const s = fmtLeft(); document.getElementById('left').textContent = s; document.querySelectorAll('.ticket .line .t').forEach(t => t.textContent = s); }
+setInterval(() => { if (started) { left--; tickText(); } }, 1000);
+</script>
+</body>
+</html>

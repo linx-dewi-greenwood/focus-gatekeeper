@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 注意力的形状 · 长期生长（原型）</title>
+<style>
+  /* 原型：只用于挑方案，不是正式代码。前三列是模拟数据，最后一列是 stats.jsonl 的真实记录 */
+  body { margin: 0; background: #ebe8df; color: #1d2321; font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  header { padding: 32px 40px 0; max-width: 1240px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 8px 0 0; color: #6b6558; }
+  section { padding: 28px 40px 8px; max-width: 1300px; }
+  section h2 { margin: 0; font-size: 19px; }
+  section .lead { margin: 4px 0 0; color: #6b6558; max-width: 1000px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 13px; color: #6b6558; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; }
+  .cell { width: 300px; }
+  .card { background: #1d2321; border-radius: 16px; overflow: hidden; }
+  .card svg { display: block; }
+  .cap { margin-top: 8px; }
+  .cap b { font-size: 15px; }
+  .cap > span { display: block; font-size: 12px; color: #6b6558; }
+  .tag { font-size: 11px; border: 1px solid #c9c3b4; border-radius: 999px; padding: 0 7px; color: #8a8170; margin-left: 6px; font-weight: 400; }
+  .notes { padding: 20px 40px 48px; max-width: 1000px; color: #4d483f; }
+  .notes h3 { font-size: 16px; margin: 18px 0 4px; color: #1d2321; }
+  .notes li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>让植物有“长期性” · 三个思路</h1>
+  <p>每个思路都画同一个人在第 2 天、第 2 周、第 2 个月时的样子（模拟数据），最后一列是你自己从 10/26 到今天的真实记录。三种画法共同的规则：画面按同一个比例画，不随数据缩放，所以用得越久，植物在框里占得越满；以前长出来的部分位置不变，只会变粗、变老，不会被重新排列。</p>
+</header>
+
+<section>
+  <h2>思路一 · 一棵树</h2>
+  <p class="lead">所有日子长在同一棵树上。主干高度和粗细跟着累计专注时长长；每个有记录的日子从主干上分出一根枝，枝的长度是那天的专注时长，枝上的小枝是那天做的事。新枝是绿的，过了一周木质化变灰；三周前的叶子落到树下，但枝干一直留着。几天没用，主干上会留一道浅浅的节疤，不会枯死。</p>
+  <div class="legend"><span>主干 = 累计时长</span><span>一根枝 = 一天</span><span>小枝 = 一件事</span><span>叶 = 近三周的事</span><span>白点 = 做完 · 黄叉 = 拆成下一件</span><span>树下落叶 = 更早的事</span><span>节疤 = 隔了三天以上</span></div>
+  <div class="row" id="tree"></div>
+</section>
+
+<section>
+  <h2>思路二 · 爬满墙的藤</h2>
+  <p class="lead">接你最初“废墟广场长出植物”的想法：背景是一面旧石墙，只有一根藤。专注一分钟，藤往前爬一小段，从左下角开始来回往上爬。每件事是一片叶子，叶子大小是专注时长；岔路是一根卷须；每天开头有一个节点。越靠根部的藤越粗，叶子越老颜色越深。第 2 天只是墙角一小截，两个月后爬满大半面墙。</p>
+  <div class="legend"><span>藤的长度 = 累计时长</span><span>叶 = 一件事（越大越久）</span><span>黄叶 = 拆成下一件</span><span>卷须 = 突发岔路</span><span>节点 = 新的一天</span></div>
+  <div class="row" id="vine"></div>
+</section>
+
+<section>
+  <h2>思路三 · 年轮</h2>
+  <p class="lead">把树横着切开看：每周长一圈，这一圈的宽度是这周的专注时长；忙的一周是一道宽环，歇着的一周只是一条细线，不扣分。圈里的每个点是一件事，按发生在一周里的哪天、几点排在圆周上（12 点方向是周一零点，顺时针走一周）；点外的短刺是岔路。</p>
+  <div class="legend"><span>一圈 = 一周</span><span>圈宽 = 这周时长</span><span>点 = 一件事 · 黄点 = 拆成下一件</span><span>短刺 = 岔路</span><span>角度 = 一周里的时间</span></div>
+  <div class="row" id="rings"></div>
+</section>
+
+<div class="notes">
+  <h3>说明</h3>
+  <ul>
+    <li>前三列是模拟数据：60 天里约七成的日子有记录，每天 1–5 件事，偶尔连着几天不用。最后一列是 stats.jsonl 的 35 条真实记录。</li>
+    <li>三种画法都只用现有字段（日期、开始时间、专注分钟、做完 / 拆分、岔路次数），不需要改数据结构。</li>
+    <li>画面比例按“两个月左右长满一框”定的。真用到一年以后，树和藤要换成“镜头拉远”，年轮则是半径随时间平方根变慢，本来就装得下。</li>
+    <li>按设计原则：没有动画、没有分数和等级；不用的日子只留下节疤或细线，不出现枯萎、死亡这类惩罚。</li>
+  </ul>
+</div>
+
+<script>
+const R = [["测试2","d",1793015776211,1793017280381,25,25,0,2,0],["测试3","d",1793018247430,1793018311020,1,1,0,0,0],["写项目定义.md","d",1793090092101,1793093097368,50,50,0,2,0],["rag助手","d",1793098329286,1793101332612,50,50,0,0,0],["一事一毕上github","d",1793103099277,1793106101705,50,50,0,4,0],["一个产品经理面试题模块","s",1793166752336,1793171281368,50,75,0,2,0],["理解精确率和召回率之间的权衡","d",1793171309677,1793172454143,25,19,0,0,0],["focus上github","d",1793174505794,1793176381027,25,31,1,0,0],["pdf转换","d",1793183799934,1793188635575,50,81,0,4,0],["写完报告","s",1793262758077,1793267295130,50,76,1,5,0],["写完需求拆解","d",1793267306909,1793268857659,25,26,0,1,0],["把选举模拟改完","d",1793274125169,1793276229580,50,35,0,1,0],["投递简历","d",1793276242160,1793279240744,50,50,0,5,0],["测试","d",1793350052285,1793350106320,50,1,1,1,0],["找资料","d",1793350129250,1793350182316,25,1,0,0,0],["把prompt搞定","d",1793783207068,1793787717418,50,75,1,4,0],["notion插件","d",1793941584958,1793942285081,25,12,1,0,0],["在obsidian里建信息看板","s",1796621750524,1796626316895,50,76,1,3,0],["在obsidian里正式建立tracker","d",1796626335183,1796628120904,50,30,0,0,0],["boss投递简历","d",1796628729593,1796629454555,25,12,0,0,0],["把今日完成事项计入tracker","d",1796629555076,1796631058044,25,25,0,0,0],["提交git","d",1796631505046,1796631710660,5,3,0,0,0],["备考指南","s",1796632666503,1796633284241,10,10,0,0,0],["登录飞书阅读指南","d",1796633284253,1796633595094,10,5,0,0,0],["阅读并制定计划","s",1796633612358,1796634609671,5,17,0,0,0],["了解今晚做什么","d",1796634609686,1796634924920,5,5,0,0,0],["准备hr面","s",1796634956479,1796638654652,60,62,0,3,0],["等待hr","d",1796638654664,1796639260260,10,10,0,1,0],["去小红书找个设计UI的网站","d",1796712204161,1796712701164,25,8,0,0,0],["确定网站风格","d",1796712714824,1796715615088,50,48,3,3,0],["测试一下新的UI动效","d",1796715733496,1796717983887,25,38,2,1,0],["找到绿色的灵感","d",1796719319378,1796721663571,50,39,0,0,0],["搞清楚选区双层模型","d",1796726788665,1796728523625,30,29,0,0,0],["投完今天的简历","d",1796789846852,1796793267030,50,57,1,1,0],["发布最新的一事一毕","d",1796793310812,1796794994292,50,28,1,1,0]];
+const DAY = 864e5, TZ = 8 * 36e5;
+const f = v => Math.round(v * 10) / 10;
+const sum = a => a.reduce((s, x) => s + x, 0);
+const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const leaf = (x0, y0, x1, y1, w) => {
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len * w, ny = (x1 - x0) / len * w;
+  return `M${f(x0)} ${f(y0)}Q${f(mx + nx)} ${f(my + ny)} ${f(x1)} ${f(y1)}Q${f(mx - nx)} ${f(my - ny)} ${f(x0)} ${f(y0)}Z`;
+};
+const svg = (layers, label, extra = '') => `<svg width="300" height="300" viewBox="0 0 300 300" role="img" aria-label="${label}">${extra}${layers.map(([d, a]) => d ? `<path d="${d}" ${a}/>` : '').join('')}</svg>`;
+const fmtH = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} 小时${r ? ' ' + r + ' 分' : ''}` : `${r} 分钟`; };
+const WOOD = 'rgba(185,179,166,.72)', NEW = '#3fae8f', MID = '#2f8a72', DEEP = '#24594b', AMBER = '#fde68a', BUD = '#f4f1ea';
+
+// ---------- 数据 ----------
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function simulate() {
+  const r = rng(7), out = []; let gap = 0;
+  for (let d = 0; d < 60; d++) {
+    if (d > 1) { if (gap > 0) { gap--; continue; } if (r() < .08) { gap = 1 + Math.floor(r() * 3); continue; } if (r() < .18) continue; }
+    const n = 1 + Math.floor(r() * 5); let m = 13 * 60 + Math.floor(r() * 150);
+    for (let i = 0; i < n; i++) {
+      const planned = r() < .5 ? 25 : 50, used = Math.max(5, Math.round(planned * (.5 + r() * .9)));
+      const det = r() < .45 ? Math.floor(1 + r() * 2.5) : 0;
+      out.push({ day: d, start: m, used, split: r() < .15, det }); m += used + 5 + Math.floor(r() * 30);
+    }
+  }
+  return out;
+}
+const SIM = simulate();
+const dayNo = t => Math.floor((t + TZ) / DAY);
+const d0 = dayNo(R[0][2]), today = dayNo(Date.parse('2026-12-09T12:00:00+08:00'));
+const REAL = R.map(r => ({ day: dayNo(r[2]) - d0, start: ((r[2] + TZ) % DAY) / 6e4, used: r[5], split: r[1] === 's', det: r[6] }));
+const firstDow = (new Date((d0) * DAY).getUTCDay() + 6) % 7; // 第 0 天是周几（周一 = 0）
+const STAGES = [
+  { items: SIM, days: 2, name: '第 2 天', sim: true },
+  { items: SIM, days: 14, name: '第 2 周', sim: true },
+  { items: SIM, days: 60, name: '第 2 个月', sim: true },
+  { items: REAL, days: today - d0 + 1, name: '你的真实记录', sim: false },
+];
+const upTo = (items, days) => items.filter(i => i.day < days);
+
+// ---------- 思路一 · 一棵树 ----------
+function drawTree(all, days) {
+  const items = upTo(all, days), G = 284, cx = 150;
+  const byDay = new Map(); items.forEach(i => { if (!byDay.has(i.day)) byDay.set(i.day, []); byDay.get(i.day).push(i); });
+  const dayList = [...byDay.keys()].sort((a, b) => a - b);
+  const tot = sum(items.map(i => i.used)) / 60;
+  const Ht = h => 10 + 14 * Math.sqrt(h), top = Ht(tot), wb = 2 + 1.5 * Math.sqrt(tot);
+  const sway = h => 5 * Math.sin(h / 38), tw = h => wb + (1.1 - wb) * Math.min(1, h / top);
+  const L = [], R2 = [];
+  for (let h = 0; h <= top; h += 3) { const x = cx + sway(h); L.push(`${f(x - tw(h) / 2)} ${f(G - h)}`); R2.unshift(`${f(x + tw(h) / 2)} ${f(G - h)}`); }
+  const o = { trunk: `M${L.join('L')}L${R2.join('L')}Z`, scar: '', twOld: '', twNew: '', lvNew: '', lvMid: '', bud: '', fork: '', litter: '', roots: '' };
+  for (let i = 0; i < 4; i++) { const s = i < 2 ? -1 : 1, l = 4 + wb * (1.2 + i % 2); o.roots += `M${f(cx + s * wb * .3)} ${G}q${f(s * l * .5)} 1 ${f(s * l)} 3`; }
+  const branches = [];
+  let cum = 0, prev = null, fallen = 0;
+  dayList.forEach((d, k) => {
+    const its = byDay.get(d), dm = sum(its.map(i => i.used)), age = days - 1 - d, h0 = Ht(cum); cum += dm / 60;
+    if (prev !== null && d - prev >= 3) { const x = cx + sway(h0), w = tw(h0); o.scar += `M${f(x - w / 2 - 1.5)} ${f(G - h0 + 1)}q${f(w / 2 + 1.5)} -2.5 ${f(w + 3)} 0`; }
+    prev = d;
+    const hx = Math.cos(k * 2.39996), side = hx >= 0 ? 1 : -1, ang = (.55 + .3 * hash(d, 3) + .4 * Math.min(1, age / 30)) * side, len = Math.min(115, (7 + 3.4 * Math.sqrt(dm)) * (.45 + .55 * Math.abs(hx)) * (1 + Math.min(age, 45) * .018));
+    const sx = cx + sway(h0), sy = G - h0, ex = sx + Math.sin(ang) * len, ey = sy - Math.cos(ang) * len;
+    const qx = sx + Math.sin(ang) * len * .55, qy = sy - Math.cos(ang) * len * .15;
+    branches.push([`M${f(sx)} ${f(sy)}Q${f(qx)} ${f(qy)} ${f(ex)} ${f(ey)}`, `stroke="${age < 7 ? NEW : WOOD}" stroke-width="${f(Math.min(3.2, .8 + age * .045))}" stroke-linecap="round" fill="none"`]);
+    const B = t => [(1 - t) ** 2 * sx + 2 * (1 - t) * t * qx + t * t * ex, (1 - t) ** 2 * sy + 2 * (1 - t) * t * qy + t * t * ey];
+    its.forEach((it, j) => {
+      const t = .25 + .7 * (j + 1) / (its.length + 1), [px, py] = B(t), [ax, ay] = B(Math.min(1, t + .02));
+      const base = Math.atan2(ay - py, ax - px), dir = base + (j % 2 ? .75 : -.75) * (side > 0 ? 1 : -1) * -1;
+      const ux = Math.cos(dir), uy = Math.min(Math.sin(dir), -.25), un = Math.hypot(ux, uy), tl = Math.min(20, 4 + it.used * .2);
+      const tx = px + ux / un * tl, ty = py + uy / un * tl;
+      const seg = `M${f(px)} ${f(py)}L${f(tx)} ${f(ty)}`;
+      if (age < 7) o.twNew += seg; else o.twOld += seg;
+      if (age < 21) {
+        const lk = age < 7 ? 'lvNew' : 'lvMid';
+        o[lk] += leaf(tx, ty, tx + ux / un * 7, ty + uy / un * 7, 2.6);
+        for (let q = 0; q < it.det; q++) { const m = (q + 1) / (it.det + 1), mx = px + (tx - px) * m, my = py + (ty - py) * m, s2 = q % 2 ? 1 : -1; o[lk] += leaf(mx, my, mx - uy / un * 5 * s2, my + ux / un * 5 * s2 - 2, 1.8); }
+        if (it.split) o.fork += `M${f(tx)} ${f(ty)}l-3 -4M${f(tx)} ${f(ty)}l3 -4`; else o.bud += dot(tx, ty, 1.3);
+      } else fallen += 1 + it.det;
+    });
+  });
+  const spread = Math.min(250, 30 + fallen * 2.2);
+  for (let i = 0; i < Math.min(fallen, 110); i++) {
+    const x = cx + (hash(i, 1) - .5) * spread, y = G + 3 + hash(i, 2) * 9, a = hash(i, 4) * Math.PI;
+    o.litter += leaf(x, y, x + Math.cos(a) * 5, y + Math.sin(a) * 2, 1.6);
+  }
+  return svg([
+    [`M14 ${G}H286`, 'stroke="rgba(255,255,255,.12)" fill="none"'],
+    [o.litter, 'fill="rgba(201,150,90,.45)"'],
+    [o.roots, `stroke="${WOOD}" stroke-width="1.4" fill="none" stroke-linecap="round"`],
+    ...branches,
+    [o.trunk, `fill="${tot < 6 ? NEW : 'rgba(185,179,166,.85)'}"`],
+    [o.scar, 'stroke="#1d2321" stroke-width="1.1" fill="none" opacity=".75"'],
+    [o.twOld, `stroke="${WOOD}" stroke-width=".9" fill="none"`],
+    [o.twNew, `stroke="${NEW}" stroke-width=".9" fill="none"`],
+    [o.lvMid, `fill="${MID}"`], [o.lvNew, `fill="${NEW}"`],
+    [o.fork, `stroke="${AMBER}" stroke-width="1.2" stroke-linecap="round" fill="none"`],
+    [o.bud, `fill="${BUD}"`],
+  ], '一棵树');
+}
+
+// ---------- 思路二 · 爬满墙的藤 ----------
+const ROUTE = (() => {
+  const pts = [], rows = 8, y0 = 270, dy = 32, x0 = 22, x1 = 278, Rr = dy / 2;
+  for (let r = 0; r < rows; r++) {
+    const y = y0 - r * dy, dir = r % 2 ? -1 : 1, xs = dir > 0 ? x0 : x1, xe = dir > 0 ? x1 : x0;
+    for (let x = xs; dir > 0 ? x <= xe : x >= xe; x += dir * 2) pts.push([x, y + 3.5 * Math.sin(x / 17 + r) * Math.sin(Math.PI * (x - x0) / (x1 - x0))]);
+    if (r < rows - 1) for (let a = 1; a < 24; a++) { const th = Math.PI / 2 - a * Math.PI / 24; pts.push([xe + dir * Rr * Math.cos(th), y - Rr + Rr * Math.sin(th)]); }
+  }
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, len: cum[cum.length - 1] };
+})();
+const PX_PER_MIN = ROUTE.len / 5800;
+function along(s) {
+  const { pts, cum } = ROUTE; s = Math.max(0, Math.min(ROUTE.len - .01, s));
+  let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+  const t = (s - cum[lo]) / ((cum[hi] - cum[lo]) || 1), [ax, ay] = pts[lo], [bx, by] = pts[hi], l = Math.hypot(bx - ax, by - ay) || 1;
+  return [ax + (bx - ax) * t, ay + (by - ay) * t, (bx - ax) / l, (by - ay) / l];
+}
+function drawVine(all, days) {
+  const items = upTo(all, days), Lt = sum(items.map(i => i.used)) * PX_PER_MIN;
+  let wall = '';
+  for (let r = 0, y = 292; y > 0; r++, y -= 22) { wall += `M8 ${y}H292`; for (let x = 8 + (r % 2) * 24; x < 292; x += 48) wall += `M${x} ${y}v-22`; }
+  const stems = [], o = { lvNew: '', lvMid: '', lvDeep: '', lvSplit: '', tend: '', node: '' };
+  let s = 0, lastDay = -1;
+  items.forEach((it, idx) => {
+    const age = days - 1 - it.day, s0 = s, s1 = s + it.used * PX_PER_MIN; s = s1;
+    let p = ''; for (let q = s0; q <= s1 + .01; q += 2) { const [x, y] = along(Math.min(q, s1)); p += (p ? 'L' : 'M') + f(x) + ' ' + f(y); }
+    const w = Math.min(3.6, .9 + .0011 * (Lt - (s0 + s1) / 2));
+    stems.push([p, `stroke="${age < 7 ? NEW : WOOD}" stroke-width="${f(w)}" stroke-linecap="round" fill="none"`]);
+    if (it.day !== lastDay) { const [x, y] = along(s0); o.node += dot(x, y, 1.7); lastDay = it.day; }
+    const [x, y, tx, ty] = along(s1), side = idx % 2 ? 1 : -1, nx = -ty * side, ny = tx * side, L = 5 + Math.sqrt(it.used) * 1.3;
+    const lx = x + nx * L + tx * L * .35, ly = y + ny * L + ty * L * .35;
+    o[it.split ? 'lvSplit' : age < 7 ? 'lvNew' : age < 30 ? 'lvMid' : 'lvDeep'] += leaf(x, y, lx, ly, L * .32);
+    for (let q = 0; q < it.det; q++) {
+      const [cx2, cy2, ux, uy] = along(s0 + (s1 - s0) * (q + 1) / (it.det + 1)), mx = -uy * -side, my = ux * -side;
+      o.tend += `M${f(cx2)} ${f(cy2)}Q${f(cx2 + mx * 6)} ${f(cy2 + my * 6)} ${f(cx2 + mx * 7 + ux * 3)} ${f(cy2 + my * 7 + uy * 3)}a1.8 1.8 0 1 1 ${f(-ux * 2.4)} ${f(-uy * 2.4)}`;
+    }
+  });
+  return svg([
+    [wall, 'stroke="rgba(255,255,255,.05)" fill="none"'],
+    ...stems,
+    [o.tend, 'stroke="rgba(63,174,143,.75)" stroke-width=".8" fill="none"'],
+    [o.lvDeep, `fill="${DEEP}"`], [o.lvMid, `fill="${MID}"`], [o.lvNew, `fill="${NEW}"`], [o.lvSplit, `fill="${AMBER}" opacity=".8"`],
+    [o.node, `fill="${BUD}" opacity=".7"`],
+  ], '爬满墙的藤');
+}
+
+// ---------- 思路三 · 年轮 ----------
+function drawRings(all, days) {
+  const items = upTo(all, days), cx = 150, cy = 150, rr = h => 3 + 12.5 * Math.sqrt(h);
+  const weeks = Math.ceil((days + firstDowFor(all)) / 7), wk = d => Math.floor((d + firstDowFor(all)) / 7);
+  const radii = []; for (let w = 0; w < weeks; w++) radii.push(rr(sum(items.filter(i => wk(i.day) <= w).map(i => i.used)) / 60));
+  const ring = (r, w) => { let p = ''; for (let a = 0; a <= 72; a++) { const th = a / 72 * 2 * Math.PI, rad = r * (1 + .02 * Math.sin(3 * th + w) + .012 * Math.sin(5 * th + 2 * w)); p += (a ? 'L' : 'M') + f(cx + rad * Math.cos(th)) + ' ' + f(cy + rad * Math.sin(th)); } return p + 'Z'; };
+  const outer = radii[radii.length - 1];
+  const layers = [[ring(outer + 3, weeks - 1), `fill="none" stroke="#6b6558" stroke-width="3.5"`]];
+  for (let w = weeks - 1; w >= 0; w--) layers.push([ring(radii[w], w), `fill="${w % 2 ? '#323b37' : '#3b4540'}" stroke="rgba(185,179,166,.45)" stroke-width=".8"`]);
+  layers.push([dot(cx, cy, 1.8), `fill="${WOOD}"`]);
+  const o = { dNew: '', dOld: '', dSplit: '', spike: '' }; let cum = 0;
+  items.forEach(it => {
+    const age = days - 1 - it.day, dow = (it.day + firstDowFor(all)) % 7, mid = cum + it.used / 2; cum += it.used;
+    const th = -Math.PI / 2 + 2 * Math.PI * (dow * 1440 + it.start + it.used / 2) / (7 * 1440), r = rr(mid / 60), x = cx + r * Math.cos(th), y = cy + r * Math.sin(th);
+    o[it.split ? 'dSplit' : age < 7 ? 'dNew' : 'dOld'] += dot(x, y, 1.4);
+    if (it.det) o.spike += `M${f(x + 2 * Math.cos(th))} ${f(y + 2 * Math.sin(th))}l${f(Math.cos(th) * (1.5 + it.det * 1.6))} ${f(Math.sin(th) * (1.5 + it.det * 1.6))}`;
+  });
+  layers.push([o.spike, `stroke="${NEW}" stroke-width=".9" fill="none" opacity=".8"`], [o.dOld, `fill="${MID}"`], [o.dNew, `fill="${NEW}"`], [o.dSplit, `fill="${AMBER}"`]);
+  return svg(layers, '年轮');
+}
+function firstDowFor(all) { return all === REAL ? firstDow : 0; } // 模拟数据从周一开始
+
+// ---------- 排版 ----------
+function fill(id, draw) {
+  document.getElementById(id).innerHTML = STAGES.map(st => {
+    const its = upTo(st.items, st.days), m = sum(its.map(i => i.used)), dset = new Set(its.map(i => i.day)).size;
+    return `<div class="cell"><div class="card">${draw(st.items, st.days)}</div><div class="cap"><b>${st.name}${st.sim ? '<span class="tag">模拟数据</span>' : '<span class="tag">10/26 至今</span>'}</b><span>${its.length} 件事 · ${dset} 天 · ${fmtH(m)}</span></div></div>`;
+  }).join('');
+}
+fill('tree', drawTree); fill('vine', drawVine); fill('rings', drawRings);
+</script>
+</body>
+</html>

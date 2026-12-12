@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 中控 · 异世界窗口原型</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    /* 模拟桌面 */
+    background: radial-gradient(120% 90% at 30% 20%, #3a4a5a 0%, #23303c 55%, #161d24 100%);
+    font: 14px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: #e9e7e2; display: grid; place-items: center; overflow: hidden;
+  }
+  .desk-note { position: fixed; left: 16px; bottom: 12px; font-size: 12px; color: #8b97a3; }
+
+  /* ---- 窗口整体：中间是窗格，两侧留出标签伸出的空间 ---- */
+  .portal { --w: 400px; --h: 420px; --tab: 34px;
+    position: relative; padding: 0 var(--tab); }
+  .pane {
+    position: relative; z-index: 1; width: var(--w); height: var(--h); border-radius: 14px; overflow: hidden;
+    background: #cfcdc8; cursor: grab; touch-action: none;
+    box-shadow: 0 0 0 1px rgba(10,12,11,.9), 0 0 0 5px #141816, 0 0 0 6px rgba(255,255,255,.06), 0 24px 60px rgba(0,0,0,.55);
+  }
+  .pane.dragging { cursor: grabbing; }
+  .pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* 玻璃内沿：一点点暗角，像隔着一扇窗 */
+  .pane::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 14px;
+    box-shadow: inset 0 0 50px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.08); }
+  /* 顶部拖动窗口用的细条（Electron 里是 -webkit-app-region: drag） */
+  .grip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 120px; height: 14px; z-index: 5;
+    display: grid; place-items: center; cursor: move; }
+  .grip i { width: 36px; height: 3px; border-radius: 2px; background: rgba(20,24,22,.35); opacity: 0; transition: opacity .2s; }
+  .portal:hover .grip i { opacity: 1; }
+
+  /* 底部状态：现在在做什么 */
+  .status { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 3; pointer-events: none;
+    display: flex; align-items: baseline; gap: 10px; color: #f3f1ec; text-shadow: 0 1px 6px rgba(0,0,0,.55); }
+  .status .what { font-size: 13px; opacity: .9; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .status .left { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
+
+  /* ---- 两侧伸出的标签 ---- */
+  .tabs { position: absolute; z-index: 0; top: 56px; display: flex; flex-direction: column; gap: 8px; width: var(--tab); overflow: hidden; padding: 4px 0; }
+  .tabs.l { left: 0; } .tabs.r { right: 0; }
+  .tab {
+    width: var(--tab); height: 76px; padding: 0; border: 0; cursor: pointer; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    background: #141816; color: #b9c4bf; font: inherit; font-size: 13px;
+    transition: transform .2s ease-out, color .15s, background .15s; transform: translateX(105%);
+  }
+  .tab i { font-style: normal; }
+  .tab span { display: flex; flex-direction: column; gap: 5px; line-height: 1; }
+  .tabs.l .tab { border-radius: 9px 0 0 9px; box-shadow: inset 3px 0 0 #1f6f5c; }
+  .tabs.r .tab { border-radius: 0 9px 9px 0; box-shadow: inset -3px 0 0 #1f6f5c; transform: translateX(-105%); }
+  .portal:hover .tab, .portal.open .tab { transform: none; }
+  .tabs .tab:nth-child(2) { transition-delay: .04s; } .tabs .tab:nth-child(3) { transition-delay: .08s; }
+  .tab:hover { color: #e9efe9; background: #1b201e; }
+  .tab.on { background: #1f6f5c; color: #fff; box-shadow: none; }
+
+  /* ---- 点标签后在窗内展开的面板 ---- */
+  .sheet { position: absolute; inset: 0; z-index: 4; padding: 22px 20px 18px; overflow: auto;
+    background: rgba(17,21,19,.86); backdrop-filter: blur(6px); color: #ecebe6;
+    opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .sheet.show { opacity: 1; pointer-events: auto; }
+  .sheet h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .sheet h2 .x { margin-left: auto; background: none; border: 0; color: #8c9691; cursor: pointer; font-size: 18px; }
+  .muted { color: #9aa39f; font-size: 12px; }
+  .line { border-radius: 10px; padding: 9px 11px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); margin-bottom: 6px; }
+  .line.main { border-left: 3px solid #3fae8f; } .line.detour { border-left: 3px solid #8c9691; margin-left: 12px; }
+  .line .top { display: flex; justify-content: space-between; font-size: 12px; color: #9aa39f; }
+  .line .title { font-weight: 600; }
+  .t { font-variant-numeric: tabular-nums; font-weight: 600; color: #ecebe6; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .btn { border: 1px solid rgba(255,255,255,.16); background: transparent; color: #ecebe6; border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .btn:hover { border-color: rgba(255,255,255,.35); }
+  .btn.primary { background: #1f6f5c; border-color: #1f6f5c; color: #fff; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); font-size: 13px; }
+  .k { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 10px; }
+  .k div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px; text-align: center; }
+  .k b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; } .k b.g { color: #3fae8f; }
+  .bars { display: flex; gap: 5px; align-items: flex-end; height: 90px; margin-top: 14px; }
+  .bars i { flex: 1; background: #1f6f5c; border-radius: 3px 3px 1px 1px; }
+  .bars i.z { background: rgba(255,255,255,.1); }
+  /* 开始一件事 → 像电视熄屏一样收到中间 */
+  .portal.off .tabs { visibility: hidden; }
+  .portal.off .pane { animation: crt-off .5s cubic-bezier(.6,0,.4,1) forwards; pointer-events: none; }
+  @keyframes crt-off {
+    0%   { clip-path: inset(0 0 0 0 round 14px); filter: brightness(1); }
+    45%  { clip-path: inset(49.4% 0 49.4% 0 round 2px); filter: brightness(2.4) contrast(.7); }
+    80%  { clip-path: inset(49.4% 49% 49.4% 49% round 2px); filter: brightness(3); opacity: 1; }
+    100% { clip-path: inset(50% 50% 50% 50%); filter: brightness(3); opacity: 0; }
+  }
+  .portal.on .pane { animation: crt-on .35s ease-out; }
+  @keyframes crt-on { 0% { clip-path: inset(49.4% 0 49.4% 0); filter: brightness(2); } 100% { clip-path: inset(0 0 0 0 round 14px); filter: none; } }
+  @media (prefers-reduced-motion: reduce) { .portal.off .pane { animation: fade .2s forwards; } .portal.on .pane { animation: none; } }
+  @keyframes fade { to { opacity: 0; } }
+  .reopen { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); display: none; text-align: center; color: #8b97a3; font-size: 12px; }
+  .reopen.show { display: block; }
+  .reopen .btn { margin-top: 10px; }
+  label.f { display: block; font-size: 12px; color: #9aa39f; margin: 12px 0 5px; }
+  input.in { width: 100%; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: #ecebe6; border-radius: 8px; padding: 8px 10px; font: inherit; }
+  input.in:focus { outline: 2px solid #1f6f5c; outline-offset: -1px; }
+  .chips { display: flex; gap: 6px; } .chip { border: 1px solid rgba(255,255,255,.16); background: none; color: #ecebe6; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #ecebe6; color: #141816; }
+  .btn.wide { width: 100%; margin-top: 16px; padding: 10px; font-size: 14px; }
+  .seedspot { font-size: 12px; color: #9aa39f; margin-top: 14px; border-top: 1px dashed rgba(255,255,255,.12); padding-top: 10px; }
+</style>
+</head>
+<body>
+<div class="portal" id="portal">
+  <nav class="tabs l">
+    <button class="tab" data-sheet="now"><span><i>主</i><i>线</i></span></button>
+    <button class="tab" data-sheet="list"><span><i>清</i><i>单</i></span></button>
+  </nav>
+  <div class="pane" id="pane">
+    <canvas id="cv"></canvas>
+    <div class="grip" title="拖这里移动窗口"><i></i></div>
+    <div class="status"><span class="what" id="what">广场还空着 · 点左边「主线」开始一件事</span><span class="left" id="left"></span></div>
+    <section class="sheet" id="sheet"></section>
+  </div>
+  <nav class="tabs r">
+    <button class="tab" data-sheet="stats"><span><i>统</i><i>计</i></span></button>
+    <button class="tab" data-sheet="allow"><span><i>放</i><i>行</i></span></button>
+  </nav>
+</div>
+<div class="reopen" id="reopen">中控已收起，专注中不打扰你<br><span>（真实中控里：点托盘图标或灵动岛重新打开）</span><br><button class="btn" id="reopenBtn">示意：重新打开中控</button></div>
+<div class="desk-note">原型：在窗里按住拖动看城市 · 鼠标移到窗上，两侧伸出标签 · 数据都是示例</div>
+
+<script>
+/* ================= 城市景观：分层程序生成 ================= */
+const pane = document.getElementById('pane'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const W = 400, H = 420, DPR = Math.min(2, window.devicePixelRatio || 1);
+const PAN_X = 900, PAN_Y = 40;          // 近景层能拖动的范围
+const HORIZON = 250;                     // 地平线（画面坐标）
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+cv.width = W * DPR; cv.height = H * DPR;
+
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function layer(factor, draw) {
+  const w = W + PAN_X * factor, h = H + PAN_Y * 2;
+  const c = document.createElement('canvas'); c.width = w * DPR; c.height = h * DPR;
+  const g = c.getContext('2d'); g.scale(DPR, DPR); draw(g, w, h);
+  return { c, factor, w, h };
+}
+const G = v => `rgb(${v},${v},${v - 2})`;   // 偏暖一点点的灰
+
+// 一栋楼：可能断顶、倾斜、窗户破损
+function building(g, R, x, base, w, h, tone, detail) {
+  g.save(); g.translate(x + w / 2, base);
+  const lean = R() < .12 ? (R() - .5) * .08 : 0; g.rotate(lean);
+  g.fillStyle = G(tone); g.beginPath(); g.moveTo(-w / 2, 0); g.lineTo(-w / 2, -h);
+  if (R() < .45) { // 断顶：锯齿
+    const n = 3 + (R() * 4 | 0);
+    for (let i = 1; i <= n; i++) g.lineTo(-w / 2 + w * i / n, -h + (R() * .22 * h) * (i % 2 ? 1 : .3));
+  } else { g.lineTo(w / 2, -h); }
+  g.lineTo(w / 2, 0); g.closePath(); g.fill();
+  if (detail) { // 窗格
+    const cw = 4 + R() * 3, ch = 5 + R() * 3, gx = cw + 3 + R() * 2, gy = ch + 4;
+    for (let yy = -h + 10; yy < -8; yy += gy) for (let xx = -w / 2 + 4; xx < w / 2 - cw - 2; xx += gx) {
+      const r = R(); if (r < .18) continue;
+      g.fillStyle = r < .3 ? G(tone + 28) : G(tone - 18 - (R() * 14 | 0)); g.fillRect(xx, yy, cw, ch);
+    }
+    if (R() < .3) { g.fillStyle = G(tone - 6); g.fillRect(-1, -h - 18 - R() * 20, 2, 40); } // 天线
+  }
+  g.restore();
+}
+
+const sky = layer(0, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#9e9d99'); gr.addColorStop(.55, '#c9c7c2'); gr.addColorStop(.75, '#d8d6d1'); gr.addColorStop(1, '#cfcdc8');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const s = g.createRadialGradient(w * .7, 110, 0, w * .7, 110, 90); // 雾后的太阳
+  s.addColorStop(0, 'rgba(240,238,232,.75)'); s.addColorStop(.25, 'rgba(232,230,224,.35)'); s.addColorStop(1, 'rgba(232,230,224,0)');
+  g.fillStyle = s; g.fillRect(0, 0, w, h);
+});
+const far = layer(.18, (g, w, h) => {
+  const R = rng(7), base = HORIZON + PAN_Y;
+  for (let x = -20; x < w; x += 14 + R() * 26) building(g, R, x, base, 18 + R() * 30, 40 + R() * 110, 172 + (R() * 10 | 0), false);
+  const f = g.createLinearGradient(0, base - 120, 0, base); f.addColorStop(0, 'rgba(208,206,201,0)'); f.addColorStop(1, 'rgba(208,206,201,.85)');
+  g.fillStyle = f; g.fillRect(0, base - 120, w, 120);
+});
+const mid = layer(.5, (g, w, h) => {
+  const R = rng(23), base = HORIZON + PAN_Y + 6;
+  for (let x = -30; x < w; x += 30 + R() * 50) {
+    const tall = R() < .15;
+    building(g, R, x, base, 30 + R() * 46, tall ? 150 + R() * 70 : 60 + R() * 100, 118 + (R() * 22 | 0), true);
+  }
+  const f = g.createLinearGradient(0, base - 40, 0, base + 4); f.addColorStop(0, 'rgba(200,198,193,0)'); f.addColorStop(1, 'rgba(200,198,193,.7)');
+  g.fillStyle = f; g.fillRect(0, base - 40, w, 44);
+});
+// 近景：广场地面、碎石、弯折的路灯；中央一块空花坛——将来种植物的地方
+const near = layer(1, (g, w, h) => {
+  const R = rng(91), base = HORIZON + PAN_Y + 6;
+  const gr = g.createLinearGradient(0, base, 0, h); gr.addColorStop(0, '#8f8e8a'); gr.addColorStop(1, '#4b4b48');
+  g.fillStyle = gr; g.fillRect(0, base, w, h - base);
+  g.strokeStyle = 'rgba(30,30,28,.22)'; g.lineWidth = 1; // 地砖透视线
+  const vx = w / 2;
+  for (let i = -40; i <= 40; i++) { g.beginPath(); g.moveTo(vx + i * 14, base); g.lineTo(vx + i * 150, h); g.stroke(); }
+  for (let y = base + 6, d = 6; y < h; d *= 1.32, y += d) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(20,20,18,.45)'; // 裂缝
+  for (let k = 0; k < 26; k++) { let x = R() * w, y = base + 20 + R() * (h - base - 20); g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < 6; s++) { x += (R() - .5) * 26; y += (R() - .3) * 10; g.lineTo(x, y); } g.stroke(); }
+  for (let k = 0; k < 70; k++) { // 碎石
+    const x = R() * w, y = base + 8 + Math.pow(R(), .7) * (h - base - 8), s = .8 + (y - base) / 70 * R() * 1.6;
+    g.fillStyle = G(60 + (R() * 50 | 0)); g.beginPath(); g.ellipse(x, y, s * 1.6, s, R() * 3, 0, 7); g.fill(); }
+  for (let k = 0; k < 6; k++) { // 碎块堆
+    const x = R() * w, y = base + 30 + R() * 80, s = 18 + R() * 26; g.fillStyle = G(70 + (R() * 30 | 0));
+    g.beginPath(); g.moveTo(x - s, y); for (let i = 0; i <= 6; i++) g.lineTo(x - s + i * s / 3, y - R() * s * .6); g.lineTo(x + s, y); g.fill(); }
+  // 路灯（有一根弯了）
+  [[w * .22, 0], [w * .41, .5], [w * .78, 0]].forEach(([x, bend]) => {
+    g.strokeStyle = '#2a2b29'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, base + 70); g.lineTo(x, base - 40);
+    g.quadraticCurveTo(x, base - 70 + bend * 30, x + 22 + bend * 6, base - 64 + bend * 50); g.stroke();
+    g.fillStyle = '#2a2b29'; g.fillRect(x + 16 + bend * 6, base - 66 + bend * 50, 14, 5);
+  });
+  // 中央花坛
+  const cx = w / 2, cy = base + 92;
+  g.fillStyle = '#3a3a37'; g.beginPath(); g.ellipse(cx, cy + 6, 74, 18, 0, 0, 7); g.fill();
+  g.fillStyle = '#6d6c68'; g.beginPath(); g.ellipse(cx, cy, 74, 18, 0, 0, 7); g.fill();
+  g.fillStyle = '#3f3a33'; g.beginPath(); g.ellipse(cx, cy, 64, 13, 0, 0, 7); g.fill();
+  g.strokeStyle = '#2b2a27'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 74, cy); g.lineTo(cx - 60, cy + 8); g.stroke();
+});
+const LAYERS = [sky, far, mid, near];
+window.__seedSpot = { x: near.w / 2, y: HORIZON + PAN_Y + 6 + 92 }; // 将来：植物从这里长出来
+
+/* 一颗刚种下的芽（示意：主线进行中） */
+function sprout(g, x, y, t) {
+  const sway = reduce ? 0 : Math.sin(t / 1400) * 1.2;
+  g.strokeStyle = '#2f5a4c'; g.lineWidth = 2; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 1, y - 9, x + sway, y - 16); g.stroke();
+  g.fillStyle = '#3f7d68';
+  g.beginPath(); g.ellipse(x + sway - 5, y - 16, 5, 2.4, -.5, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(x + sway + 5, y - 17, 5, 2.4, .5, 0, 7); g.fill();
+}
+
+/* ================= 尘烟 ================= */
+const puffs = [], ash = [];
+for (let i = 0; i < 26; i++) ash.push({ x: Math.random() * W, y: Math.random() * H, v: .05 + Math.random() * .12, s: .6 + Math.random() * 1.2, a: .15 + Math.random() * .25 });
+let nextPuff = performance.now() + 2500;
+function spawnPuff(now) {
+  const dir = Math.random() < .5 ? 1 : -1, y = 130 + Math.random() * 150, blobs = [];
+  for (let i = 0; i < 9; i++) blobs.push({ dx: (Math.random() - .5) * 140, dy: (Math.random() - .5) * 36, r: 30 + Math.random() * 46, ph: Math.random() * 6 });
+  puffs.push({ x: dir > 0 ? -220 : W + 220, y, vx: dir * (0.18 + Math.random() * .14), blobs, born: now, life: 22000 });
+  nextPuff = now + 9000 + Math.random() * 12000; // 偶尔才飘过一团
+}
+function drawPuffs(now, ox) {
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const p = puffs[i], age = now - p.born; if (age > p.life) { puffs.splice(i, 1); continue; }
+    const fade = Math.min(1, age / 3000, (p.life - age) / 3000);
+    p.x += p.vx;
+    for (const b of p.blobs) {
+      const x = p.x + b.dx - ox * .7, y = p.y + b.dy + Math.sin(now / 3000 + b.ph) * 4, r = b.r * (1 + age / p.life * .6);
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(110,108,104,${.16 * fade})`); gr.addColorStop(1, 'rgba(110,108,104,0)');
+      ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+}
+
+/* ================= 拖动视角（带一点惯性） ================= */
+let px = PAN_X / 2, py = PAN_Y, vx = 0, vy = 0, drag = null;
+pane.addEventListener('pointerdown', e => {
+  if (e.target.closest('.sheet, .grip')) return;
+  drag = { x: e.clientX, y: e.clientY, px, py, t: e.timeStamp }; vx = vy = 0;
+  pane.setPointerCapture(e.pointerId); pane.classList.add('dragging');
+});
+pane.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const nx = drag.px - (e.clientX - drag.x), ny = drag.py - (e.clientY - drag.y) * .5;
+  vx = nx - px; vy = ny - py; px = nx; py = ny; clamp();
+});
+const endDrag = () => { drag = null; pane.classList.remove('dragging'); };
+pane.addEventListener('pointerup', endDrag); pane.addEventListener('pointercancel', endDrag);
+function clamp() { px = Math.max(0, Math.min(PAN_X, px)); py = Math.max(0, Math.min(PAN_Y * 2, py)); }
+
+/* ================= 渲染循环 ================= */
+function frame(now) {
+  if (!drag && !reduce) { px += vx; py += vy; vx *= .92; vy *= .92; clamp(); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const L of LAYERS) ctx.drawImage(L.c, -px * L.factor * DPR / DPR, -py * Math.max(.3, L.factor) , L.w, L.h);
+  const oy = py * 1; if (started) sprout(ctx, __seedSpot.x - px, __seedSpot.y - oy, now);
+  if (!reduce) {
+    if (now > nextPuff) spawnPuff(now);
+    drawPuffs(now, px);
+    ctx.fillStyle = '#5c5b57';
+    for (const a of ash) { a.x += a.v; a.y += Math.sin(now / 2000 + a.s * 5) * .05; if (a.x > W + 4) a.x = -4;
+      ctx.globalAlpha = a.a; ctx.fillRect(a.x - (px * .6) % W, a.y, a.s, a.s); }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ================= 标签 → 窗内面板（示例数据） ================= */
+const portal = document.getElementById('portal'), sheet = document.getElementById('sheet');
+const SHEETS = {
+  get now() { return `<h2>主线<button class="x" data-close>×</button></h2>
+    <div class="line main"><div class="top"><span>主线 · 1 轻提示</span><span class="t"></span></div><div class="title">${title}</div></div>
+    <div class="line detour"><div class="top"><span>岔路 · 紧急不重要</span><span class="t">04:12</span></div><div class="title">回复房东消息</div></div>
+    <div class="btns"><button class="btn primary">我被打断了</button><button class="btn">岔路完成，回去</button><button class="btn">完成主线</button><button class="btn">暂停 10 分钟</button><button class="btn">放弃</button></div>
+    <p class="muted">快捷键 Alt+B 登记岔路 · 置换额度：可用</p>
+    <div class="seedspot">这一段专注是广场上那颗芽。专注越久它长得越高，每条岔路会成为一根枝丫（后续版本）。</div>`; },
+  list: `<h2>清单<button class="x" data-close>×</button></h2>
+    <p class="muted">下一件事</p><ul><li><span>整理参考文献</span><span class="muted">设为下一件</span></li></ul>
+    <p class="muted" style="margin-top:12px">稍后清单（2）</p><ul><li><span>看那篇长文</span><span class="muted">×</span></li><li><span>给朋友回电话</span><span class="muted">×</span></li></ul>
+    <p class="muted" style="margin-top:12px">搁置的重要岔路（1）</p><ul><li><span>报销单据</span><span class="muted">设为下一件</span></li></ul>`,
+  stats: `<h2>统计<button class="x" data-close>×</button></h2>
+    <p class="muted">本周专注</p><div style="font-size:34px;font-weight:600;font-variant-numeric:tabular-nums">11<span class="muted" style="font-size:13px"> 小时 </span>40<span class="muted" style="font-size:13px"> 分</span></div>
+    <div class="k"><div><b>14</b><span class="muted">件完成</span></div><div><b class="g">82%</b><span class="muted">岔路已回</span></div><div><b>48′</b><span class="muted">平均一段</span></div></div>
+    <div class="bars"><i style="height:40%"></i><i style="height:72%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:30%"></i><i class="z" style="height:4%"></i><i style="height:62%"></i></div>`,
+  allow: `<h2>放行<button class="x" data-close>×</button></h2>
+    <p class="muted">做这些事时自动放行</p>
+    <ul><li><span>写完第三章初稿 → zotero.exe</span><span class="muted">×</span></li><li><span>写完第三章初稿 → scholar.google.com</span><span class="muted">×</span></li></ul>`
+};
+let started = false, title = '', mins = 50;
+SHEETS.start = () => `<h2>开始一件事<button class="x" data-close>×</button></h2>
+    <label class="f">现在要做的一件事</label><input class="in" id="ti" placeholder="例如：写完第三章初稿" value="${title}">
+    <label class="f">打算做多久</label><div class="chips">${[25, 50, 90].map(m => `<button class="chip${m === mins ? ' on' : ''}" data-min="${m}">${m} 分钟</button>`).join('')}</div>
+    <button class="btn primary wide" id="go">开始</button>
+    <div class="seedspot">点「开始」= 在广场中央种下一颗种子。</div>`;
+let open = null;
+function show(name) {
+  open = open === name ? null : name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.sheet === open));
+  if (open === 'now' && !started) { sheet.innerHTML = SHEETS.start(); setTimeout(() => sheet.querySelector('#ti')?.focus(), 50); }
+  else if (open) { sheet.innerHTML = SHEETS[open]; tickText(); }
+  sheet.classList.toggle('show', !!open); portal.classList.toggle('open', !!open);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => show(t.dataset.sheet));
+sheet.addEventListener('click', e => {
+  if (e.target.matches('[data-close]')) show(open);
+  if (e.target.dataset.min) { mins = +e.target.dataset.min; sheet.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === e.target)); }
+  if (e.target.id === 'go') start();
+});
+sheet.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ti') start(); });
+const reopen = document.getElementById('reopen');
+function start() {
+  title = sheet.querySelector('#ti').value.trim() || '写完第三章初稿';
+  started = true; left = mins * 60; document.getElementById('what').textContent = '主线 · ' + title; tickText();
+  show(open);                                   // 先关掉面板
+  portal.classList.remove('on'); portal.classList.add('off');   // 熄屏收起
+  setTimeout(() => reopen.classList.add('show'), 650);          // 真实中控：这里隐藏窗口
+}
+document.getElementById('reopenBtn').onclick = () => {
+  reopen.classList.remove('show'); portal.classList.remove('off'); portal.classList.add('on');
+};
+addEventListener('keydown', e => { if (e.key === 'Escape' && open) show(open); });
+
+/* 倒计时示意 */
+let left = 0; const tickText = () => { if (!started) return; const s = `${String(left / 60 | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  document.getElementById('left').textContent = s; document.querySelectorAll('.sheet .line.main .t').forEach(t => t.textContent = s); };
+setInterval(() => { if (started) { left--; tickText(); } }, 1000);
+</script>
+</body>
+</html>

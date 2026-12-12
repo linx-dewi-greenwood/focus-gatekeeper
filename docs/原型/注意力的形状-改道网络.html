@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 注意力的形状 · 会改道的网络（原型）</title>
+<style>
+  /* 原型：只用于挑方案，不是正式代码。“甲”“乙”是两套模拟数据；最后一列是 stats.jsonl 的真实记录 */
+  body { margin: 0; background: #ebe8df; color: #1d2321; font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  header { padding: 32px 40px 0; max-width: 1240px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 8px 0 0; color: #6b6558; }
+  section { padding: 28px 40px 4px; max-width: 1320px; }
+  section h2 { margin: 0; font-size: 19px; }
+  section .lead { margin: 4px 0 0; color: #6b6558; max-width: 1060px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 13px; color: #6b6558; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+  .cell { width: 236px; }
+  .card { background: #1d2321; border-radius: 14px; overflow: hidden; }
+  .card svg { display: block; }
+  .cap { margin-top: 7px; }
+  .cap b { font-size: 14px; }
+  .cap > span { display: block; font-size: 12px; color: #6b6558; }
+  .tag { font-size: 11px; border: 1px solid #c9c3b4; border-radius: 999px; padding: 0 7px; color: #8a8170; margin-left: 6px; font-weight: 400; }
+  .sep { border-left: 1px dashed #c9c3b4; padding-left: 14px; }
+  .notes { padding: 22px 40px 48px; max-width: 1060px; color: #4d483f; }
+  .notes h3 { font-size: 16px; margin: 18px 0 4px; color: #1d2321; }
+  .notes li { margin: 3px 0; }
+  code { background: #f6f3ea; border-radius: 4px; padding: 0 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>注意力的形状 · 会改道的网络 · 四个方案</h1>
+  <p>这一版把“岔路会变成新的主路”放到中心：每件事都知道自己从哪来，可能是接着上一件做，可能是岔路顶替了主线（改道），也可能是以前搁置的岔路后来又捡起来做。四个方案画的是同一张关系网，只是换了四种画法。</p>
+  <p>每行五格：模拟用户“甲”的第 2 天、第 2 周、第 2 个月；另一位模拟用户“乙”的第 2 个月；你的真实记录。甲常开新话题，乙常在一件事上深挖、岔路多、改道多。拿甲和乙的第 2 个月比一比，就能看出不同的人会不会长得一样。</p>
+</header>
+
+<section>
+  <h2>一 · 星图</h2>
+  <p class="lead">每件事是一颗星，越亮越大表示专注越久。接着做的事用细线连起来，就成了一个星座；改道是一条拐弯的金线，捡回搁置的岔路是虚线。新话题在越来越外圈的地方点亮，所以星空从中间往外扩。最近一周的星带一点光晕。</p>
+  <div class="legend"><span>星 = 一件事</span><span>细线 = 接着做</span><span>金线 = 岔路顶替主线</span><span>虚线 = 捡回搁置的岔路</span><span>星旁小点 = 处理完的岔路</span></div>
+  <div class="row" id="stars"></div>
+</section>
+
+<section>
+  <h2>二 · 河流水系（三角洲）</h2>
+  <p class="lead">水从上往下流，越往下越是最近的日子（时间轴按平方根压缩，越早的越紧凑）。一条主线是一股水，越做越宽；岔路顶替主线就是河流改道，原处留下一道淡淡的旧河湾；搁置的岔路是没流下去的干沟。新话题是从最近那股水分出去的一条新汊；搁了很久的岔路被捡回来时，旧河道重新放水。久了会冲出一片只属于你的三角洲。</p>
+  <div class="legend"><span>水流 = 一条主线（越宽越久）</span><span>分汊 = 改道或捡回岔路</span><span>弧形淡线 = 改道后的旧河湾</span><span>小回环 = 处理完的岔路</span><span>灰色短线 = 还搁着的岔路</span><span>灰色虚线 = 搁了很久又捡回来的旧河道</span><span>圆点 = 源头</span></div>
+  <div class="row" id="delta"></div>
+</section>
+
+<section>
+  <h2>三 · 地铁线路图</h2>
+  <p class="lead">每条主线是一条地铁线，每件事是一站；线路只走横、竖、斜 45° 三种方向。岔路转成主路的地方是换乘站（大白圈），从那里开出一条新线。站旁的小短线是处理完的岔路。两周以前的线路颜色变淡，最近在跑的线路是亮的。</p>
+  <div class="legend"><span>一条线 = 一条主线</span><span>一站 = 一件事</span><span>大白圈 = 换乘站（岔路转主路）</span><span>站旁短线 = 处理完的岔路</span></div>
+  <div class="row" id="metro"></div>
+</section>
+
+<section>
+  <h2>四 · 菌丝网络</h2>
+  <p class="lead">从中间一颗孢子往外长，整张网始终连在一起，新话题从网的边缘冒出来。每件事是一段菌丝，长度是专注时长；接着做就顺着尖端继续长，岔路转成主路的地方会冒出一朵小蘑菇，再从那里长出新的菌丝。处理完的岔路是很细的侧丝。菌丝越老越粗、颜色越沉，最近一周的是亮白色。</p>
+  <div class="legend"><span>菌丝 = 一件事</span><span>小蘑菇 = 岔路转成主路</span><span>细侧丝 = 处理完的岔路</span><span>侧丝末端小点 = 还搁着的岔路</span></div>
+  <div class="row" id="myc"></div>
+</section>
+
+<div class="notes">
+  <h3>现在的数据够不够</h3>
+  <ul>
+    <li><b>不够。</b>stats.jsonl 只记了每件事的岔路<i>次数</i>，没记“这件事从哪来”。所以真实记录那一列只能从“拆成下一件”推断出接着做的关系，看不到改道和捡回岔路，画出来比模拟的稀疏。</li>
+    <li><b>已经加上（2026-12-09）：</b><code>finishRecord</code> 现在多存两样：
+      <ul>
+        <li><code>from: { id, via, branch }</code>：这件事从哪件事来，<code>via</code> 是 <code>split</code>（拆成下一件）、<code>swap</code>（岔路顶替主线）或 <code>detour</code>（捡回搁置或转成下一件的岔路）。</li>
+        <li><code>branches: [{ id, at, min, end, q, depth }]</code>：每条岔路在第几分钟开始、做了几分钟、结局是 <code>done</code> / <code>parked</code> / <code>later</code> / <code>promoted</code> / <code>swap</code> / <code>carried</code>。这也顺带解决了之前说的“枝丫位置不真实”。</li>
+      </ul>
+    </li>
+    <li>加了以后只对新记录生效，旧记录照现在的样子画。</li>
+  </ul>
+  <h3>其他</h3>
+  <ul>
+    <li>模拟数据：60 天里约七成的日子有记录，每天 1–5 件事。甲：35% 的事开新话题，岔路少；乙：12% 开新话题，岔路多，三成岔路会顶替主线。</li>
+    <li>布局只看过去的记录，新记录只会往外长，以前画好的部分位置不变。</li>
+    <li>按设计原则：没有动画、不打分、不排名；地铁图颜色较多，正式版可以收成两三种。</li>
+  </ul>
+</div>
+
+<script>
+const R = [["测试2","d",1793015776211,1793017280381,25,25,0,2,0],["测试3","d",1793018247430,1793018311020,1,1,0,0,0],["写项目定义.md","d",1793090092101,1793093097368,50,50,0,2,0],["rag助手","d",1793098329286,1793101332612,50,50,0,0,0],["一事一毕上github","d",1793103099277,1793106101705,50,50,0,4,0],["一个产品经理面试题模块","s",1793166752336,1793171281368,50,75,0,2,0],["理解精确率和召回率之间的权衡","d",1793171309677,1793172454143,25,19,0,0,0],["focus上github","d",1793174505794,1793176381027,25,31,1,0,0],["pdf转换","d",1793183799934,1793188635575,50,81,0,4,0],["写完报告","s",1793262758077,1793267295130,50,76,1,5,0],["写完需求拆解","d",1793267306909,1793268857659,25,26,0,1,0],["把选举模拟改完","d",1793274125169,1793276229580,50,35,0,1,0],["投递简历","d",1793276242160,1793279240744,50,50,0,5,0],["测试","d",1793350052285,1793350106320,50,1,1,1,0],["找资料","d",1793350129250,1793350182316,25,1,0,0,0],["把prompt搞定","d",1793783207068,1793787717418,50,75,1,4,0],["notion插件","d",1793941584958,1793942285081,25,12,1,0,0],["在obsidian里建信息看板","s",1796621750524,1796626316895,50,76,1,3,0],["在obsidian里正式建立tracker","d",1796626335183,1796628120904,50,30,0,0,0],["boss投递简历","d",1796628729593,1796629454555,25,12,0,0,0],["把今日完成事项计入tracker","d",1796629555076,1796631058044,25,25,0,0,0],["提交git","d",1796631505046,1796631710660,5,3,0,0,0],["备考指南","s",1796632666503,1796633284241,10,10,0,0,0],["登录飞书阅读指南","d",1796633284253,1796633595094,10,5,0,0,0],["阅读并制定计划","s",1796633612358,1796634609671,5,17,0,0,0],["了解今晚做什么","d",1796634609686,1796634924920,5,5,0,0,0],["准备hr面","s",1796634956479,1796638654652,60,62,0,3,0],["等待hr","d",1796638654664,1796639260260,10,10,0,1,0],["去小红书找个设计UI的网站","d",1796712204161,1796712701164,25,8,0,0,0],["确定网站风格","d",1796712714824,1796715615088,50,48,3,3,0],["测试一下新的UI动效","d",1796715733496,1796717983887,25,38,2,1,0],["找到绿色的灵感","d",1796719319378,1796721663571,50,39,0,0,0],["搞清楚选区双层模型","d",1796726788665,1796728523625,30,29,0,0,0],["投完今天的简历","d",1796789846852,1796793267030,50,57,1,1,0],["发布最新的一事一毕","d",1796793310812,1796794994292,50,28,1,1,0]];
+const DAY = 864e5, TZ = 8 * 36e5;
+const f = v => Math.round(v * 10) / 10;
+const sum = a => a.reduce((s, x) => s + x, 0);
+const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${f(2 * r)} 0a${r} ${r} 0 1 0 ${f(-2 * r)} 0`;
+const svg = (layers, label, extra = '') => `<svg width="236" height="236" viewBox="0 0 300 300" role="img" aria-label="${label}">${extra}${layers.map(([d, a]) => d ? `<path d="${d}" ${a}/>` : '').join('')}</svg>`;
+const fmtH = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} 小时${r ? ' ' + r + ' 分' : ''}` : `${r} 分钟`; };
+const INK = '#f4f1ea', AMBER = '#fde68a', WOOD = 'rgba(185,179,166,.55)';
+
+// ---------- 数据：每件事 {idx, day, start, used, parent, via, at, line, det:[{at, end}]} ----------
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function simulate(seed, P) {
+  const r = rng(seed), items = [], parked = [], lines = []; let gap = 0, pendingSwap = null;
+  for (let d = 0; d < 60; d++) {
+    if (d > 1) { if (gap > 0) { gap--; continue; } if (r() < .08) { gap = 1 + Math.floor(r() * 3); continue; } if (r() < .18) continue; }
+    const n = 1 + Math.floor(r() * 4); let m = 13 * 60 + Math.floor(r() * 150);
+    for (let i = 0; i < n; i++) {
+      const used = Math.max(5, Math.round((r() < .5 ? 25 : 50) * (.5 + r() * .9)));
+      let parent = null, via = null, at = 1, line;
+      if (pendingSwap) { parent = pendingSwap.idx; at = pendingSwap.at; via = 'swap'; pendingSwap = null; line = lines.push({}) - 1; }
+      else if (parked.length && r() < P.resume) { const p = parked.splice(Math.floor(r() * parked.length), 1)[0]; parent = p.idx; at = p.at; via = 'parked'; line = lines.push({}) - 1; }
+      else if (lines.length && r() > P.newRoot) { line = lines.length - 1 - Math.floor(r() * Math.min(3, lines.length)); parent = lines[line].last; via = 'cont'; }
+      else line = lines.push({}) - 1;
+      const it = { idx: items.length, day: d, start: m, used, parent, via, at, line, det: [] };
+      const k = r() < P.detRate ? 1 + Math.floor(r() * 3) : 0;
+      for (let j = 0; j < k; j++) {
+        const o = r(), a = (j + 1) / (k + 1), end = o < P.swap && !pendingSwap ? 'swap' : o < P.swap + P.park ? 'parked' : 'done';
+        if (end === 'swap') pendingSwap = { idx: it.idx, at: a };
+        if (end === 'parked') parked.push({ idx: it.idx, at: a });
+        it.det.push({ at: a, end });
+      }
+      lines[line].last = it.idx; items.push(it); m += used + 5 + Math.floor(r() * 30);
+    }
+  }
+  return items;
+}
+const SIM_A = simulate(7, { newRoot: .35, swap: .08, park: .15, resume: .25, detRate: .45 });
+const SIM_B = simulate(21, { newRoot: .12, swap: .16, park: .2, resume: .3, detRate: .7 });
+const dayNo = t => Math.floor((t + TZ) / DAY);
+const d0 = dayNo(R[0][2]), today = dayNo(Date.parse('2026-12-09T12:00:00+08:00'));
+const REAL = []; let realLines = 0;
+R.forEach((r, i) => {
+  const pr = R[i - 1], cont = pr && pr[1] === 's' && r[2] - pr[3] < 45 * 6e4;
+  REAL.push({ idx: i, day: dayNo(r[2]) - d0, start: ((r[2] + TZ) % DAY) / 6e4, used: r[5], parent: cont ? i - 1 : null, via: cont ? 'cont' : null, at: 1,
+    line: cont ? REAL[i - 1].line : realLines++, det: Array.from({ length: r[6] }, (_, j) => ({ at: (j + 1) / (r[6] + 1), end: 'done' })) });
+});
+const STAGES = [
+  { items: SIM_A, days: 2, name: '甲 · 第 2 天', tag: '模拟' },
+  { items: SIM_A, days: 14, name: '甲 · 第 2 周', tag: '模拟' },
+  { items: SIM_A, days: 60, name: '甲 · 第 2 个月', tag: '模拟' },
+  { items: SIM_B, days: 60, name: '乙 · 第 2 个月', tag: '模拟', sep: true },
+  { items: REAL, days: today - d0 + 1, name: '你的真实记录', tag: '10/26 至今' },
+];
+const visible = (items, days) => items.filter(i => i.day < days);
+const memo = new Map();
+const layout = (items, key, fn) => { const k = key + (items === SIM_A ? 'A' : items === SIM_B ? 'B' : 'R'); if (!memo.has(k)) memo.set(k, fn(items)); return memo.get(k); };
+const childVia = vis => { const s = new Set(); vis.forEach(i => { if (i.via === 'swap' || i.via === 'parked') s.add(i.parent + ':' + i.at); }); return s; };
+
+// ---------- 一 · 星图 ----------
+function layStars(items) {
+  let roots = 0; const P = [];
+  items.forEach(it => {
+    const h1 = hash(it.idx, 11), h2 = hash(it.idx, 12);
+    if (it.parent === null) { const k = roots++, r = 8 + 21 * Math.sqrt(k), th = k * 2.39996; P.push({ x: 150 + r * Math.cos(th), y: 150 + r * Math.sin(th), dir: th + (h1 - .5) * 1.2 }); return; }
+    const p = P[it.parent], dist = 6 + Math.sqrt(it.used) * .75;
+    let dir = p.dir + (it.via === 'cont' ? (h1 - .5) * .9 : (h1 < .5 ? -1 : 1) * (1 + h2 * .6));
+    let x = p.x + dist * Math.cos(dir), y = p.y + dist * Math.sin(dir);
+    if (Math.hypot(x - 150, y - 150) > 136) { dir = Math.atan2(150 - p.y, 150 - p.x) + (h2 - .5); x = p.x + dist * Math.cos(dir); y = p.y + dist * Math.sin(dir); }
+    P.push({ x, y, dir });
+  });
+  return P;
+}
+function drawStars(items, days) {
+  const P = layout(items, 'stars', layStars), vis = visible(items, days);
+  const o = { bg: '', cont: '', swap: '', park: '', glow: '', old: '', nw: '', dust: '' };
+  for (let i = 0; i < 70; i++) o.bg += dot(hash(i, 91) * 300, hash(i, 92) * 300, .5);
+  vis.forEach(it => {
+    const p = P[it.idx], age = days - 1 - it.day;
+    if (it.parent !== null) { const q = P[it.parent]; o[it.via === 'cont' ? 'cont' : it.via === 'swap' ? 'swap' : 'park'] += `M${f(q.x)} ${f(q.y)}L${f(p.x)} ${f(p.y)}`; }
+    const rad = .7 + Math.sqrt(it.used) * .2;
+    o[age < 7 ? 'nw' : 'old'] += dot(p.x, p.y, rad); if (age < 7) o.glow += dot(p.x, p.y, rad * 2.6);
+    it.det.forEach((d, j) => { if (d.end === 'done') { const a = p.dir + 1.6 + j * 1.1; o.dust += dot(p.x + Math.cos(a) * 4.5, p.y + Math.sin(a) * 4.5, .55); } });
+  });
+  return svg([
+    [o.bg, 'fill="rgba(244,241,234,.12)"'],
+    [o.cont, 'stroke="rgba(244,241,234,.3)" stroke-width=".8" fill="none"'],
+    [o.park, 'stroke="rgba(244,241,234,.35)" stroke-width=".8" stroke-dasharray="2 2" fill="none"'],
+    [o.swap, `stroke="${AMBER}" stroke-width=".9" fill="none" opacity=".85"`],
+    [o.glow, 'fill="rgba(244,241,234,.12)"'], [o.dust, 'fill="rgba(244,241,234,.45)"'],
+    [o.old, 'fill="rgba(244,241,234,.62)"'], [o.nw, `fill="${INK}"`],
+  ], '星图');
+}
+
+// ---------- 二 · 河流水系 ----------
+const Yc = c => 10 + 29 * Math.sqrt(c / 60);
+function layDelta(items) {
+  let cum = 0, roots = 0; const P = [], lineX = {};
+  items.forEach(it => {
+    const y0 = Yc(cum); cum += it.used; const y1 = Yc(cum), h = hash(it.idx, 21);
+    let x, src = null;
+    if (it.parent === null) { const pv = P[it.idx - 1]; if (!pv) x = 150; else { let nx = pv.x + (h < .5 ? -1 : 1) * (14 + 18 * hash(it.idx, 22)); if (nx < 12 || nx > 288) nx = 2 * pv.x - nx; x = nx; src = [pv.x, y0]; } roots++; }
+    else if (it.via === 'cont') x = lineX[it.line];
+    else x = Math.max(12, Math.min(288, P[it.parent].x + (h < .5 ? -1 : 1) * (16 + 16 * hash(it.idx, 23))));
+    lineX[it.line] = x; P.push({ x, y0, y1, src });
+  });
+  return P;
+}
+function drawDelta(items, days) {
+  const P = layout(items, 'delta', layDelta), vis = visible(items, days), kids = childVia(vis), lineCum = {};
+  const segs = [], o = { spring: '', ox: '', loop: '', dry: '', reopen: '' };
+  vis.forEach(it => {
+    const p = P[it.idx], age = days - 1 - it.day, s = hash(it.idx, 24) < .5 ? -1 : 1;
+    lineCum[it.line] = (lineCum[it.line] || 0) + it.used;
+    const w = Math.min(4.6, .7 + Math.sqrt(lineCum[it.line]) * .09);
+    let d;
+    if (it.parent === null) { if (p.src) d = `M${f(p.src[0])} ${f(p.src[1])}C${f(p.src[0])} ${f(p.src[1] + 6)} ${f(p.x)} ${f(p.src[1] + 2)} ${f(p.x)} ${f(Math.max(p.y1, p.src[1] + 8))}`; else { d = `M${f(p.x)} ${f(p.y0)}L${f(p.x)} ${f(p.y1)}`; o.spring += dot(p.x, p.y0, 1.8); } }
+    else {
+      const q = P[it.parent];
+      if (it.via === 'cont') { const my = (q.y1 + p.y1) / 2; d = `M${f(q.x)} ${f(q.y1)}Q${f(p.x + s * 5)} ${f(my)} ${f(p.x)} ${f(p.y1)}`; }
+      else {
+        const ay = q.y0 + (q.y1 - q.y0) * it.at, by = Math.max(ay, p.y0 - 8);
+        if (by - ay > 4) o.reopen += `M${f(q.x)} ${f(ay)}L${f(q.x)} ${f(by)}`;
+        d = `M${f(q.x)} ${f(by)}C${f(q.x)} ${f(by + 8)} ${f(p.x)} ${f(by + 4)} ${f(p.x)} ${f(Math.max(p.y1, by + 10))}`;
+        if (it.via === 'swap') { const side = p.x > q.x ? -1 : 1; o.ox += `M${f(q.x + side * 3)} ${f(ay - 5)}q${side * 8} 7 0 14`; }
+      }
+    }
+    segs.push([d, `stroke="${age < 7 ? '#8cc7d1' : '#4d8794'}" stroke-width="${f(w)}" stroke-linecap="round" fill="none"`]);
+    it.det.forEach((dt, j) => {
+      const y = p.y0 + (p.y1 - p.y0) * dt.at, side = j % 2 ? 1 : -1;
+      if (dt.end === 'done') o.loop += `M${f(p.x)} ${f(y - 3)}q${side * 6} 3 0 6`;
+      else if (dt.end === 'parked' && !kids.has(it.idx + ':' + dt.at)) o.dry += `M${f(p.x)} ${f(y)}l${side * 7} 6`;
+    });
+  });
+  return svg([
+    [o.ox, 'stroke="rgba(140,199,209,.3)" stroke-width="1.2" fill="none"'],
+    ...segs,
+    [o.loop, 'stroke="rgba(140,199,209,.55)" stroke-width=".7" fill="none"'],
+    [o.dry, `stroke="${WOOD}" stroke-width=".8" stroke-dasharray="1.5 1.5" fill="none"`],
+    [o.reopen, `stroke="${WOOD}" stroke-width=".8" stroke-dasharray="1.5 2.5" fill="none"`],
+    [o.spring, 'fill="#8cc7d1"'],
+  ], '河流水系');
+}
+
+// ---------- 三 · 地铁线路图 ----------
+const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const PAL = ['#3fae8f', '#d9b866', '#7fa7c9', '#c98a7a', '#a99bd1', '#8fb56a', '#c9c3b4'];
+function layMetro(items) {
+  let roots = 0; const P = [];
+  items.forEach(it => {
+    const h = hash(it.idx, 31), h2 = hash(it.idx, 32);
+    if (it.parent === null) { const k = roots++, r = 10 + 20 * Math.sqrt(k), th = k * 2.39996; P.push({ x: Math.round((150 + r * Math.cos(th)) / 10) * 10, y: Math.round((150 + r * Math.sin(th)) / 10) * 10, dir: Math.floor(h * 8) }); return; }
+    const p = P[it.parent];
+    let dir = it.via === 'cont' ? (h < .25 ? (p.dir + (h2 < .5 ? 1 : 7)) % 8 : p.dir) : (p.dir + (h2 < .5 ? 2 : 6)) % 8;
+    let x = p.x + DIRS[dir][0] * 12, y = p.y + DIRS[dir][1] * 12;
+    if (Math.hypot(x - 150, y - 150) > 132) { dir = (dir + 4) % 8; x = p.x + DIRS[dir][0] * 12; y = p.y + DIRS[dir][1] * 12; }
+    P.push({ x, y, dir });
+  });
+  return P;
+}
+function drawMetro(items, days) {
+  const P = layout(items, 'metro', layMetro), vis = visible(items, days), lastAge = {}, paths = {}, hubs = new Set();
+  vis.forEach(it => { lastAge[it.line] = days - 1 - it.day; if (it.via === 'swap' || it.via === 'parked') hubs.add(it.parent); });
+  const o = { st: '', hub: '', tick: '' };
+  vis.forEach(it => {
+    const p = P[it.idx];
+    if (it.parent !== null) { const q = P[it.parent]; paths[it.line] = (paths[it.line] || '') + `M${q.x} ${q.y}L${p.x} ${p.y}`; }
+    else paths[it.line] = (paths[it.line] || '') + `M${p.x} ${p.y}l0 0`;
+    if (hubs.has(it.idx)) o.hub += dot(p.x, p.y, 3.6); else o.st += dot(p.x, p.y, 2);
+    const [dx, dy] = DIRS[p.dir], n = Math.hypot(dx, dy);
+    it.det.forEach((d, j) => { if (d.end !== 'swap') { const s = j % 2 ? 1 : -1; o.tick += `M${f(p.x - dy / n * 3 * s)} ${f(p.y + dx / n * 3 * s)}l${f(-dy / n * 3 * s)} ${f(dx / n * 3 * s)}`; } });
+  });
+  const lines = Object.keys(paths).map(l => [paths[l], `stroke="${PAL[l % PAL.length]}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="${lastAge[l] >= 14 ? .45 : 1}"`]);
+  return svg([
+    ...lines,
+    [o.tick, 'stroke="rgba(244,241,234,.5)" stroke-width=".8" fill="none"'],
+    [o.st, 'fill="#1d2321" stroke="#f4f1ea" stroke-width="1.1"'],
+    [o.hub, 'fill="#f4f1ea" stroke="#1d2321" stroke-width="1.2"'],
+  ], '地铁线路图');
+}
+
+// ---------- 四 · 菌丝网络 ----------
+function layMyc(items) {
+  let roots = 0; const P = [];
+  items.forEach(it => {
+    const h = hash(it.idx, 41), h2 = hash(it.idx, 42); let sx, sy, ang;
+    if (it.parent === null) { const k = roots++, pv = P[Math.floor(hash(it.idx, 43) * it.idx)]; if (!pv) { ang = 0; sx = 150; sy = 150; } else { sx = pv.ex; sy = pv.ey; ang = k * 2.39996 + (h - .5) * .6; } }
+    else {
+      const p = P[it.parent];
+      if (it.via === 'cont') { sx = p.ex; sy = p.ey; ang = p.ang + (h - .5) * .5; }
+      else { sx = p.sx + (p.ex - p.sx) * it.at; sy = p.sy + (p.ey - p.sy) * it.at; ang = p.ang + (h < .5 ? -1 : 1) * (.7 + .4 * h2); }
+    }
+    const L = 7 + Math.sqrt(it.used) * 2;
+    let ex = sx + Math.cos(ang) * L, ey = sy + Math.sin(ang) * L;
+    if (Math.hypot(ex - 150, ey - 150) > 128) { ang = Math.atan2(150 - sy, 150 - sx) + (h - .5) * 2.2; ex = sx + Math.cos(ang) * L; ey = sy + Math.sin(ang) * L; }
+    const nx = -Math.sin(ang), ny = Math.cos(ang), w = (h2 - .5) * L * .4;
+    P.push({ sx, sy, ex, ey, ang, cx: (sx + ex) / 2 + nx * w, cy: (sy + ey) / 2 + ny * w });
+  });
+  return P;
+}
+function drawMyc(items, days) {
+  const P = layout(items, 'myc', layMyc), vis = visible(items, days), kids = childVia(vis);
+  const hy = [], o = { side: '', bud: '', cap: '', stem: '' };
+  vis.forEach(it => {
+    const p = P[it.idx], age = days - 1 - it.day;
+    hy.push([`M${f(p.sx)} ${f(p.sy)}Q${f(p.cx)} ${f(p.cy)} ${f(p.ex)} ${f(p.ey)}`, `stroke="${age < 7 ? INK : 'rgba(214,206,188,.55)'}" stroke-width="${f(.6 + Math.min(1.8, age * .035))}" stroke-linecap="round" fill="none"`]);
+    if (it.via === 'swap' || it.via === 'parked') { o.stem += `M${f(p.sx)} ${f(p.sy)}v-3`; o.cap += `M${f(p.sx - 3.6)} ${f(p.sy - 3)}a3.6 3 0 0 1 7.2 0Z`; }
+    it.det.forEach((d, j) => {
+      if (d.end === 'swap') return;
+      const t = d.at, x = p.sx + (p.ex - p.sx) * t, y = p.sy + (p.ey - p.sy) * t, a = p.ang + (j % 2 ? 1 : -1) * 1.1, ex = x + Math.cos(a) * 5, ey = y + Math.sin(a) * 5;
+      o.side += `M${f(x)} ${f(y)}L${f(ex)} ${f(ey)}`;
+      if (d.end === 'parked' && !kids.has(it.idx + ':' + d.at)) o.bud += dot(ex, ey, .9);
+    });
+  });
+  return svg([
+    [dot(150, 150, 2.2), `fill="${INK}"`],
+    ...hy,
+    [o.side, 'stroke="rgba(244,241,234,.35)" stroke-width=".45" fill="none"'],
+    [o.bud, 'fill="rgba(244,241,234,.4)"'],
+    [o.stem, 'stroke="#e6dcc6" stroke-width="1.2" fill="none"'], [o.cap, 'fill="#e6dcc6"'],
+  ], '菌丝网络');
+}
+
+// ---------- 排版 ----------
+function fill(id, draw) {
+  document.getElementById(id).innerHTML = STAGES.map(st => {
+    const its = visible(st.items, st.days), m = sum(its.map(i => i.used));
+    const turns = its.filter(i => i.via === 'swap' || i.via === 'parked').length, lines = new Set(its.map(i => i.line)).size;
+    return `<div class="cell${st.sep ? ' sep' : ''}"><div class="card">${draw(st.items, st.days)}</div><div class="cap"><b>${st.name}<span class="tag">${st.tag}</span></b><span>${its.length} 件事 · ${fmtH(m)}</span><span>${lines} 条主线 · 改道 ${turns} 次</span></div></div>`;
+  }).join('');
+}
+fill('stars', drawStars); fill('delta', drawDelta); fill('metro', drawMetro); fill('myc', drawMyc);
+</script>
+</body>
+</html>

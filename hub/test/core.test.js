@@ -16,7 +16,7 @@ async function step(name, fn) {
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'focus-hub-'));
-  const cards = [];
+  const cards = []; let cardClears = 0;
   const activated = [];
   const minimized = [];
   const core = createCore({
@@ -26,7 +26,7 @@ async function step(name, fn) {
     activate: async place => { activated.push(place); return true; },
     minimize: async place => { minimized.push(place); return true; },
     engineOptions: { distractDwellMs: 1500 }, // 测试里把“分心”阈值从 2 分钟缩短到 1.5 秒
-    ui: { showCard: card => { cards.push(card); return true; }, pushState: () => {} }
+    ui: { showCard: card => { cards.push(card); return true; }, pushState: () => {}, clearCard: () => { cardClears++; } }
   });
   const win = (app, hwnd, title = '') => core.onForeground({ app, hwnd, pid: hwnd * 10, title });
   const lastCard = () => cards.at(-1);
@@ -288,6 +288,18 @@ async function step(name, fn) {
     assert.strictEqual(toEdge?.card?.kind, 'detour-form');
     assert.strictEqual(toEdge.card.returnPlace.browser, 'msedge');
     assert.ok(!tabCmds.some(c => c.cmd === 'show'), 'Chrome 不应收到卡片');
+    // 一张卡片只在一个地方：网页里弹了，中控卡片窗口收起；卡片带编号，重复送达时网页只画一次
+    assert.ok(toEdge.card.cid, '卡片要带编号');
+    assert.ok(cardClears >= 1, '网页里弹卡片时收起中控卡片窗口');
+    const nShow = edgeCmds.filter(c => c.cmd === 'show').length + tabCmds.filter(c => c.cmd === 'show').length;
+    assert.strictEqual(nShow, 1, '两个浏览器同时连着，也只发出一张');
+    // 反过来：改用中控卡片窗口时，两个浏览器都收到“收起网页卡片”
+    await core.handleUi({ type: 'resume' }).catch(() => {});
+    edgeCmds.length = 0; tabCmds = [];
+    win('WINWORD', 1, '报告.docx - Word'); await sleep(50);
+    await core.handleUi({ type: 'openDetourForm' });
+    await sleep(50);
+    assert.ok(edgeCmds.some(c => c.cmd === 'clearAll') && tabCmds.some(c => c.cmd === 'clearAll'), '两个浏览器都收起网页卡片');
     // 状态变化两边都收到（只有一个时钟、一条主线）
     const before = edgeStates.length;
     await core.handleUi({ type: 'pause' });
@@ -311,6 +323,17 @@ async function step(name, fn) {
     assert.ok(!s.nextUp.some(x => x.id === r.next.id), '已开始的事应从“下一件事”里移除');
   });
 
+  await step('时间到自定义延长 → 按用户填的分钟数延长，只能一次', async () => {
+    const bad = await core.handleUi({ type: 'focusAction', action: 'extend', minutes: 0 });
+    assert.ok(bad.error, '0 分钟应被拒绝');
+    const t0 = Date.now();
+    const r = await core.handleUi({ type: 'focusAction', action: 'extend', minutes: 12 });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.ok(Math.abs(r.endsAt - (t0 + 12 * 60000)) < 5000, '应延长 12 分钟');
+    const again = await core.handleUi({ type: 'focusAction', action: 'extend' });
+    assert.ok(again.error, '只能延长一次');
+  });
+
   await step('不带 quiet 拆分 → 小结里带上下一件事，可直接开始', async () => {
     win('WINWORD', 1); await sleep(900); // 小结发给中控自己的卡片窗口（不是浏览器）
     await core.handleUi({ type: 'focusAction', action: 'split', title: '整理参考文献' });
@@ -318,6 +341,130 @@ async function step(name, fn) {
     assert.strictEqual(c.kind, 'summary');
     assert.strictEqual(c.next?.title, '整理参考文献');
     assert.ok(c.nextUp.some(n => n.title === '整理参考文献'), '小结里带上“下一件事”清单，方便直接挑一件开始');
+  });
+
+  await step('选择休息 → 阶段总结只算上次休息后连着做的事；再休息一次就是空的', async () => {
+    const first = await core.handleUi({ type: 'rest' }); // 先把前面测试留下的记录清成“上一轮”
+    assert.ok(first.ok, JSON.stringify(first));
+    for (const t of ['读论文', '写笔记']) {
+      await core.handleUi({ type: 'startFocus', form: { title: t, timeboxMin: 25, level: 1 } });
+      await core.handleUi({ type: 'focusAction', action: 'done', quiet: true });
+    }
+    const r = await core.handleUi({ type: 'rest' });
+    assert.ok(r.ok);
+    assert.deepStrictEqual(r.round.items.map(x => x.title), ['读论文', '写笔记']);
+    assert.strictEqual(r.round.count, 2);
+    assert.strictEqual(r.round.onTime, 2);
+    assert.ok(r.round.focusMin >= 2);
+    const again = await core.handleUi({ type: 'rest' });
+    assert.strictEqual(again.round.items.length, 0);
+  });
+
+  await step('有事在进行时不能“休息”（不会打断心流）', async () => {
+    await core.handleUi({ type: 'startFocus', form: { title: '一件接一件', timeboxMin: 25, level: 1 } });
+    const r = await core.handleUi({ type: 'rest' });
+    assert.ok(r.error);
+    await core.handleUi({ type: 'focusAction', action: 'abandon' });
+  });
+
+  await step('阶段总结：中间隔太久就算新的一轮', async () => {
+    const E = require('../../extension/engine.js');
+    const H = 3600000, t = Date.now();
+    const hist = [ // 新的在前
+      { focusId: 'c', title: 'C', outcome: 'done', startedAt: t - 0.5 * H, endedAt: t - 0.1 * H, plannedMin: 25, usedMin: 24, stats: { detours: 1 }, breakdown: { caught: 2 } },
+      { focusId: 'b', title: 'B', outcome: 'split', startedAt: t - 1.2 * H, endedAt: t - 0.6 * H, plannedMin: 30, usedMin: 36, stats: {}, breakdown: {} },
+      { focusId: 'a', title: 'A', outcome: 'done', startedAt: t - 5 * H, endedAt: t - 4 * H, plannedMin: 60, usedMin: 60, stats: {}, breakdown: {} }
+    ];
+    const r = E.roundOf(hist, 0, t);
+    assert.deepStrictEqual(r.items.map(x => x.title), ['B', 'C']);
+    assert.strictEqual(r.focusMin, 60);
+    assert.strictEqual(r.onTime, 1);
+    assert.strictEqual(r.detours, 1);
+    assert.strictEqual(r.caught, 2);
+    assert.strictEqual(E.roundOf(hist, t - 0.3 * H, t).items.length, 1, '上次休息之前的不算');
+    // 小结卡放了 2 小时才点“先歇一会”：这一轮照样是 B、C，不会变成空的
+    assert.deepStrictEqual(E.roundOf(hist, 0, t + 2 * H).items.map(x => x.title), ['B', 'C'], '放久了再点也要有总结');
+  });
+
+  await step('长期统计：每结束一件事记一行，统计页能读到', async () => {
+    const lines = fs.readFileSync(path.join(dir, 'stats.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    assert.ok(lines.some(x => x.title === '读论文' && x.outcome === 'done'));
+    assert.ok(lines.some(x => x.title === '一件接一件' && x.outcome === 'abandon'), '放弃的也记下（统计时单独算）');
+    assert.ok(!JSON.stringify(lines).includes('switches'), '不存切换明细');
+    const r = await core.handleUi({ type: 'getStats' });
+    assert.strictEqual(r.records.length, lines.length);
+  });
+
+  await step('统计汇总：今天 / 本周 / 近 30 天 / 全部，连续天数', async () => {
+    const St = require('../../extension/stats.js');
+    const now = new Date(2026, 11, 9, 15, 0).getTime(); // 2026-12-09 周三 15:00
+    const at = (d, hh, min, title = 'X', outcome = 'done', planned = 30) => {
+      const end = new Date(2026, 11, d, hh, 0).getTime();
+      return { id: title + d + hh, title, outcome, startedAt: end - min * 60000, endedAt: end, plannedMin: planned, usedMin: min, detours: 1, caught: 1 };
+    };
+    const recs = [at(9, 10, 50, '写论文'), at(9, 11, 20, '写论文'), at(8, 9, 30, '读书'), at(7, 9, 45, '读书', 'done', 40), at(5, 9, 10, '散事', 'abandon'), at(1, 9, 60, '旧事')];
+    const today = St.aggregate(recs, 'today', now);
+    assert.strictEqual(today.count, 2);
+    assert.strictEqual(today.focusMin, 70);
+    assert.strictEqual(today.items.length, 2);
+    assert.strictEqual(today.onTimeRate, 50);
+    const week = St.aggregate(recs, 'week', now); // 本周从 12/7 周一开始
+    assert.strictEqual(week.count, 4);
+    assert.strictEqual(week.focusMin, 145);
+    assert.strictEqual(week.bars.length, 7);
+    assert.deepStrictEqual(week.bars.slice(0, 3).map(b => b.value), [45, 30, 70]);
+    assert.ok(week.bars[2].today && week.bars[3].future);
+    assert.strictEqual(week.top[0].title, '读书'); // 75 分钟 > 70 分钟
+    assert.strictEqual(week.streak, 3);
+    const month = St.aggregate(recs, 'month', now);
+    assert.strictEqual(month.bars.length, 30);
+    assert.strictEqual(month.count, 5);
+    assert.strictEqual(month.abandoned, 1);
+    const all = St.aggregate(recs, 'all', now);
+    assert.strictEqual(all.bars.length, 12);
+    assert.strictEqual(all.bars.reduce((a, b) => a + b.value, 0), 215);
+    assert.strictEqual(St.fmtMin(125).text, '2 小时 5 分');
+    assert.strictEqual(St.fmtMin(45).text, '45 分钟');
+  });
+
+  await step('主线做完后“接着做”搁置的岔路 → 变成新主线，并跳回岔路的网页（标签页关了就按网址重开）', async () => {
+    const E = require('../../extension/engine.js');
+    let st = null; const moves = [];
+    const eng = E.createEngine({
+      load: async () => st && JSON.parse(JSON.stringify(st)), save: async s => { st = s; },
+      schedule: () => {}, clear: () => {}, show: async () => true,
+      switchTo: async (place, opts) => { moves.push({ place, opts }); return true; }
+    });
+    const main = { kind: 'tab', tabId: 1, host: 'overleaf.com', url: 'https://overleaf.com/p', browser: 'chrome' };
+    const side = { kind: 'tab', tabId: 2, host: 'github.com', url: 'https://github.com/x/issues/3', browser: 'chrome' };
+    await eng.startFocus({ title: '写论文', timeboxMin: 30, level: 1 }, main);
+    // 岔路做到一半选择“搁置，先回去”
+    await eng.registerDetour({ reason: '报错', title: '看 issue', urgent: true, important: true, timeboxMin: 5 }, side, main);
+    await eng.endDetour('parked');
+    // 在主线网页上登记、选了“搁置，继续主线”的岔路：没有网页可跳
+    await eng.registerDetour({ reason: '其他', title: '回邮件', urgent: false, important: true }, main, main);
+    let s = await eng.getState();
+    assert.deepStrictEqual(s.parked.map(p => p.place?.url || null), ['https://github.com/x/issues/3', null]);
+    await eng.focusAction('done');
+    const id = s.parked[0].id;
+    const r = await eng.listAction({ list: 'parked', id, action: 'toNext' });
+    assert.ok(r.ok && r.item.title === '看 issue' && r.item.place.url === side.url, JSON.stringify(r));
+    moves.length = 0;
+    const r2 = await eng.startFocus({ title: r.item.title, timeboxMin: 20, level: 1, nextUpId: r.item.id }, main);
+    assert.ok(r2.ok && r2.moved, JSON.stringify(r2));
+    assert.strictEqual(moves.length, 1);
+    assert.strictEqual(moves[0].place.url, side.url);
+    assert.ok(moves[0].opts?.reopen, '标签页可能已关掉，要允许按网址重开');
+    s = await eng.getState();
+    assert.strictEqual(s.focus.title, '看 issue');
+    assert.ok(s.focus.allowed.includes('github.com'), '新主线放行岔路的网站');
+    assert.ok(!s.parked.some(p => p.id === id) && !s.nextUp.some(n => n.id === id));
+    // 普通的“下一件事”（没有位置）开始时不跳转
+    await eng.focusAction('split', '下一件', { quiet: true });
+    const nx = (await eng.getState()).nextUp.at(-1);
+    moves.length = 0;
+    await eng.startFocus({ title: nx.title, timeboxMin: 10, level: 1, nextUpId: nx.id }, main);
+    assert.strictEqual(moves.length, 0);
   });
 
   ext.close();

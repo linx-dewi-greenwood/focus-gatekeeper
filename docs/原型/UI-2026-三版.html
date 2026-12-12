@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>一事一毕 · UI 三版原型（2026-12-11）</title>
+<style>
+/* ============ 页面骨架（不属于任何一版） ============ */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font: 14px/1.55 "Inter", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  background: #e9eaec; color: #15171a; -webkit-font-smoothing: antialiased;
+}
+.topbar {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 12px 28px; background: rgba(250,250,251,.86); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0,0,0,.06);
+}
+.topbar h1 { font-size: 15px; font-weight: 600; margin: 0; }
+.topbar .muted { color: #6b7079; font-size: 13px; }
+.pick { display: inline-flex; background: rgba(0,0,0,.05); border-radius: 999px; padding: 3px; }
+.pick button { all: unset; cursor: pointer; padding: 5px 14px; border-radius: 999px; font-size: 13px; color: #4a4f57; }
+.pick button.on { background: #15171a; color: #fff; }
+.spacer { flex: 1; }
+.intro { max-width: 1200px; margin: 24px auto 0; padding: 0 28px; color: #4a4f57; font-size: 13px; }
+.intro b { color: #15171a; }
+.version { margin: 28px auto 56px; max-width: 1560px; padding: 0 28px; }
+.version[hidden] { display: none; }
+.vhead { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; margin-bottom: 18px; }
+.vhead h2 { font-size: 22px; letter-spacing: -.01em; margin: 0; line-height: 1.25; }
+.vhead h2 small { display: block; font-size: 13px; font-weight: 500; color: #6b7079; margin-top: 4px; letter-spacing: 0; }
+.vhead ul { margin: 0; padding-left: 18px; color: #3d4148; font-size: 13px; }
+.vhead li { margin: 2px 0; }
+.stage { border-radius: 24px; padding: 22px 26px 28px; overflow: hidden; position: relative; }
+.desk { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; padding: 6px 0 22px; }
+.desk .cap { width: 100%; text-align: center; font-size: 12px; opacity: .6; margin-top: -4px; }
+.screens { display: grid; grid-template-columns: repeat(4, minmax(300px, 1fr)); gap: 22px; align-items: start; }
+@media (max-width: 1380px) { .screens { grid-template-columns: repeat(2, minmax(300px, 1fr)); } }
+.slot > .lbl { font-size: 12px; margin: 0 0 8px 4px; opacity: .62; }
+
+/* ============ 灵动岛：原样照搬 extension/content.js，这一轮不动 ============ */
+.island { display: inline-flex; align-items: center; gap: 8px; background: #1d2321; color: #f4f1ea; border-radius: 999px;
+  padding: 7px 8px 7px 14px; font-size: 13px; line-height: 1.2; box-shadow: 0 6px 24px rgba(0,0,0,.22);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }
+.island.detour { background: #3a2418; }
+.island .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #1f6f5c; color: #fff; white-space: nowrap; }
+.island.detour .tag { background: #c2410c; }
+.island .ttl { white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.island .sub { color: #b9b3a6; font-size: 12px; white-space: nowrap; }
+.island .time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.island button { all: unset; cursor: pointer; font-size: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.1); color: #f4f1ea; white-space: nowrap; }
+
+/* ============ 三版共用的结构（只管排版，不管颜色） ============ */
+.v button { font: inherit; }
+.surface { border-radius: var(--r-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); overflow: hidden; }
+.panel { padding: 18px 18px 16px; }
+.ph { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.ph .brand { font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
+.ph .conn { margin-left: auto; font-size: 12px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; }
+.ph .conn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.seg { display: flex; background: var(--well); border-radius: 999px; padding: 3px; margin-bottom: 18px; }
+.seg span { flex: 1; text-align: center; padding: 5px 0; border-radius: 999px; font-size: 13px; color: var(--ink-2); }
+.seg span.on { background: var(--seg-on); color: var(--seg-on-ink); box-shadow: var(--seg-shadow); font-weight: 550; }
+.eyebrow { font-size: 12px; color: var(--ink-3); letter-spacing: .02em; }
+.now .title { font-size: 20px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3; margin: 4px 0 14px; }
+.clock { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.clock b { font-size: 56px; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
+.clock { flex-wrap: wrap; row-gap: 4px; }
+.clock span { color: var(--ink-3); font-size: 14px; white-space: nowrap; }
+.prog { height: 4px; border-radius: 4px; background: var(--well); margin: 14px 0 0; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
+.block { background: var(--well-2); border-radius: var(--r-md); padding: 12px 14px; margin-top: 16px; }
+.sec-h { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
+.trail { list-style: none; margin: 0; padding: 0; position: relative; }
+.trail li { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: start; padding: 6px 0; position: relative; }
+.trail li + li::before { content: ""; position: absolute; left: 6px; top: -6px; height: 14px; width: 1.5px; background: var(--line); }
+.trail .node { width: 13px; height: 13px; border-radius: 50%; margin-top: 4px; border: 1.5px solid var(--ink-3); }
+.trail li.main .node { background: var(--ink); border-color: var(--ink); }
+.trail li.done .node { background: var(--ink-3); border-color: var(--ink-3); }
+.trail li.parked .node { background: transparent; }
+.trail b { font-weight: 560; font-size: 14px; display: block; }
+.trail small { display: block; font-size: 12px; color: var(--ink-3); }
+.trail .t { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); margin-top: 2px; }
+.actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.btn { border: 0; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 550; cursor: pointer; background: var(--btn); color: var(--btn-ink); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: transparent; color: var(--ink-2); padding-left: 8px; padding-right: 8px; }
+.btn.grow { flex: 1; }
+.next { display: flex; gap: 8px; margin-top: 14px; }
+.next .in { flex: 1; border-radius: 999px; padding: 9px 14px; background: var(--well); color: var(--ink-3); font-size: 13px; }
+.foot { display: flex; justify-content: space-between; margin-top: 14px; font-size: 12px; color: var(--ink-3); }
+.foot b { color: var(--ink-2); font-weight: 550; }
+kbd { font: inherit; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--well); color: var(--ink-2); }
+
+.card { padding: 22px 22px 20px; text-align: center; }
+.card .eyebrow { margin-bottom: 8px; }
+.card h3 { font-size: 20px; font-weight: 650; letter-spacing: -.015em; line-height: 1.35; margin: 0 0 6px; }
+.card p { margin: 0; color: var(--ink-3); font-size: 13px; }
+.card .site { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; padding: 4px 12px; border-radius: 999px; background: var(--well); color: var(--ink-2); font-size: 13px; }
+.card .actions { justify-content: center; margin-top: 18px; }
+.card .stackbtn { display: grid; gap: 8px; margin-top: 18px; }
+.card .stackbtn .btn { width: 100%; }
+.card .link { margin-top: 12px; font-size: 13px; color: var(--ink-3); }
+.note { text-align: left; background: var(--well-2); border-radius: var(--r-md); padding: 12px 14px; margin-top: 14px; }
+.note .k { font-size: 12px; color: var(--ink-3); }
+.note .v { font-size: 15px; margin-top: 2px; line-height: 1.5; }
+
+.range { display: flex; gap: 6px; margin-bottom: 14px; }
+.range span { font-size: 12px; padding: 3px 10px; border-radius: 999px; color: var(--ink-3); }
+.range span.on { background: var(--well); color: var(--ink); font-weight: 550; }
+.hero .k { font-size: 12px; color: var(--ink-3); }
+.hero .v { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.hero .v b { font-size: 40px; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; }
+.hero .v span { font-size: 14px; color: var(--ink-3); margin-right: 6px; }
+.hero .s { font-size: 12px; color: var(--ink-3); }
+.emb { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; margin-top: 16px; background: var(--well-2); border-radius: var(--r-md); padding: 12px; }
+.emb svg { width: 112px; height: 112px; display: block; color: var(--emb); background: var(--emb-bg); border-radius: 12px; }
+.emb .season { font-size: 11px; letter-spacing: .08em; color: var(--ink-3); }
+.emb .read { font-size: 13px; color: var(--ink-2); margin-top: 4px; line-height: 1.55; }
+.emb .read b { color: var(--ink); font-weight: 600; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+.week div { text-align: center; font-size: 11px; color: var(--ink-3); }
+.week svg { width: 100%; aspect-ratio: 1; display: block; color: var(--emb); background: var(--emb-bg); border-radius: 8px; margin-bottom: 3px; }
+.week div.today { color: var(--ink); font-weight: 600; }
+.week div.today svg { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.kpi { text-align: left; padding: 8px 10px; border-radius: 10px; background: var(--well-2); }
+.kpi b { display: block; font-size: 17px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 11px; color: var(--ink-3); }
+
+/* ============ A · 中性灰阶 + 单一强调色 ============ */
+.vA { --surface: #ffffff; --ink: #121417; --ink-2: #4a515b; --ink-3: #868d97; --well: #eef0f2; --well-2: #f5f6f7;
+  --line: #d9dde2; --btn: #eef0f2; --btn-ink: #121417; --accent: #4353e8; --accent-ink: #fff; --ok: #9aa1aa;
+  --seg-on: #fff; --seg-on-ink: #121417; --seg-shadow: 0 1px 2px rgba(16,24,40,.08), 0 1px 1px rgba(16,24,40,.04);
+  --emb: #121417; --emb-bg: #ffffff; --r-lg: 22px; --r-md: 14px;
+  --shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 28px rgba(16,24,40,.07); }
+.vA .stage { background: #e8eaed; color: #121417; }
+
+/* ============ B · 黑白高对比（和灵动岛同一套黑） ============ */
+.vB { --surface: #1d2321; --ink: #f3f3f1; --ink-2: #c4c7c5; --ink-3: #8b918e; --well: rgba(255,255,255,.07); --well-2: rgba(255,255,255,.045);
+  --line: rgba(255,255,255,.16); --btn: rgba(255,255,255,.09); --btn-ink: #f3f3f1; --accent: #f3f3f1; --accent-ink: #121514; --ok: #8b918e;
+  --seg-on: #f3f3f1; --seg-on-ink: #121514; --seg-shadow: none;
+  --emb: #f3f3f1; --emb-bg: #151a18; --r-lg: 26px; --r-md: 14px;
+  --shadow: 0 0 0 1px rgba(255,255,255,.06), 0 18px 48px rgba(0,0,0,.35); }
+.vB .stage { background: #0c0e0d; color: #f3f3f1; }
+.vB .clock b { font-size: 68px; font-weight: 300; letter-spacing: -.045em; }
+.vB .now .title { font-weight: 600; }
+.vB .eyebrow, .vB .sec-h, .vB .emb .season { text-transform: none; letter-spacing: .06em; }
+.vB .prog { height: 2px; }
+.vB .block, .vB .note, .vB .emb, .vB .kpi { background: transparent; border-radius: 0; padding-left: 0; padding-right: 0; border-top: 1px solid rgba(255,255,255,.09); }
+.vB .card .note { padding-left: 0; padding-right: 0; }
+.vB .kpi { padding: 8px 0 0; }
+.vB .emb { padding-top: 14px; }
+.vB .card h3 { font-weight: 600; }
+.vB .over { color: #ff7a59; }
+
+/* ============ C · 跟随系统 / 半透明材质（第一季强调色：朱砂） ============ */
+.vC { --surface: rgba(255,255,255,.58); --ink: #17181b; --ink-2: #474b53; --ink-3: #7c818a; --well: rgba(20,22,28,.06); --well-2: rgba(255,255,255,.55);
+  --line: rgba(20,22,28,.14); --btn: rgba(255,255,255,.7); --btn-ink: #17181b; --accent: #c4513a; --accent-ink: #fff; --ok: #c4513a;
+  --seg-on: rgba(255,255,255,.92); --seg-on-ink: #17181b; --seg-shadow: 0 1px 3px rgba(0,0,0,.08);
+  --emb: #2a2522; --emb-bg: rgba(255,255,255,.6); --r-lg: 24px; --r-md: 16px;
+  --shadow: inset 0 0 0 1px rgba(255,255,255,.65), 0 1px 1px rgba(0,0,0,.04), 0 16px 44px rgba(40,34,60,.14); }
+.vC .stage { background:
+    radial-gradient(60% 70% at 12% 20%, #c9d6ea 0%, transparent 60%),
+    radial-gradient(50% 60% at 88% 30%, #ead7cf 0%, transparent 60%),
+    radial-gradient(60% 70% at 50% 100%, #d9d2e6 0%, transparent 65%), #e7e6ea; color: #17181b; }
+.vC .surface { backdrop-filter: blur(28px) saturate(1.7); -webkit-backdrop-filter: blur(28px) saturate(1.7); }
+.vC .btn { box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.vC .btn.ghost { box-shadow: none; }
+.vC.dark { --surface: rgba(30,31,36,.58); --ink: #f1f1f3; --ink-2: #c3c5cc; --ink-3: #8d919b; --well: rgba(255,255,255,.08); --well-2: rgba(255,255,255,.05);
+  --line: rgba(255,255,255,.18); --btn: rgba(255,255,255,.1); --btn-ink: #f1f1f3; --accent: #e2735a; --accent-ink: #1a0f0b; --ok: #e2735a;
+  --seg-on: rgba(255,255,255,.16); --seg-on-ink: #fff; --seg-shadow: none; --emb: #efe9e4; --emb-bg: rgba(0,0,0,.25);
+  --shadow: inset 0 0 0 1px rgba(255,255,255,.09), 0 18px 50px rgba(0,0,0,.45); }
+.vC.dark .stage { background:
+    radial-gradient(60% 70% at 12% 20%, #263a5a 0%, transparent 60%),
+    radial-gradient(50% 60% at 88% 30%, #4a2b2a 0%, transparent 60%),
+    radial-gradient(60% 70% at 50% 100%, #2d2544 0%, transparent 65%), #121318; color: #f1f1f3; }
+.modebtn[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>一事一毕 · UI 三版原型</h1>
+  <span class="muted">2026-12-11 · 同一组界面、三种视觉方向</span>
+  <div class="spacer"></div>
+  <div class="pick" id="pickV">
+    <button data-v="all" class="on">三版都看</button><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button>
+  </div>
+  <div class="pick modebtn" id="pickM">
+    <button data-m="light" class="on">C 浅色</button><button data-m="dark">C 深色</button>
+  </div>
+</div>
+
+<div class="intro">
+  每版都画了同四个界面：<b>中控面板「现在」</b>、<b>切换提问卡</b>、<b>回程卡</b>、<b>「统计」页</b>（含第一季纹样的骨架纹章占位）。
+  每版顶上原样放着现在的灵动岛（主线 / 岔路两态），这一轮不改，用来看新界面和它搭不搭。文案取自现有代码，数据为虚构示例。
+</div>
+
+<section class="version v vA" data-ver="A">
+  <div class="vhead">
+    <h2>A · 中性灰阶 + 单一强调色<small>冷灰分层，倒计时做视觉重心</small></h2>
+    <ul>
+      <li><b>配色</b>：冷中性灰阶（#121417 → #f5f6f7），不再用暖米色；唯一强调色是靛蓝 #4353e8，只给“完成主线 / 返回 / 好，继续”这种要用户点的主按钮。</li>
+      <li><b>字号层级</b>：12 / 14 / 20 / 40 / 56，拉开距离；倒计时 56px 是全页唯一的大字。</li>
+      <li><b>为什么像 2026</b>：不描边，靠白卡片 + 浅灰井（well）+ 大圆角和留白分层；状态用空心 / 实心小圆点和一条细时间线表达，没有彩色竖条和实心药丸。</li>
+      <li><b>和设计原则</b>：最克制的一版，强调色只出现在行动处（第 1 条）；灰阶最耐看（第 3 条）。风险是偏“标准”，个性主要靠纹章和灵动岛撑。</li>
+    </ul>
+  </div>
+  <div class="stage"></div>
+</section>
+
+<section class="version v vB" data-ver="B">
+  <div class="vhead">
+    <h2>B · 黑白高对比<small>和灵动岛同一套黑，像系统级小工具</small></h2>
+    <ul>
+      <li><b>配色</b>：面板直接用灵动岛的黑 #1d2321，白字；没有彩色，主按钮是“白底黑字”的反白；只有超时这种警示才露一点橙。</li>
+      <li><b>字号层级</b>：12 / 14 / 20 / 40 / 68，倒计时用细体（300）大字号，像系统时钟。</li>
+      <li><b>为什么像 2026</b>：深色、细分隔线代替卡片框、反白主按钮，和灵动岛浑然一体，打开中控像是灵动岛“展开”了。</li>
+      <li><b>和设计原则</b>：黑白最不喧宾夺主（第 1 条），和灵动岛最统一；但大面积深色在白天浏览器旁边会比较重，耐看程度要自己用几天才知道。</li>
+    </ul>
+  </div>
+  <div class="stage"></div>
+</section>
+
+<section class="version v vC" data-ver="C">
+  <div class="vhead">
+    <h2>C · 跟随系统 / 半透明材质<small>浅深两态，强调色随季节换（第一季：朱砂）</small></h2>
+    <ul>
+      <li><b>配色</b>：毛玻璃半透明面板，透出桌面底色；浅色 / 深色跟随系统（右上角可切）。第一季纹样的强调色用朱砂 #c4513a（像印章），只给主按钮；下一季换画法时一起换。</li>
+      <li><b>字号层级</b>：与 A 相同（12 / 14 / 20 / 40 / 56），层次靠材质深浅和柔和阴影。</li>
+      <li><b>为什么像 2026</b>：Windows 11 / macOS 的系统材质语言，面板像系统的一部分；“季节色”给每季一个记忆点，又不需要改结构。</li>
+      <li><b>和设计原则</b>：季节色把“换季是一次有分量的更新”落到视觉上（第 4 条）；风险是半透明在花哨壁纸上可读性下降，背景模糊和不透明度要实测。</li>
+    </ul>
+  </div>
+  <div class="stage"></div>
+</section>
+
+<script>
+/* ---------- 纹章（第一季纹样 · 原样骨架线描的简化占位） ----------
+   一件事 = 从中心出发的一根主干，长度对应专注分钟；
+   岔路 = 在第几分钟分出的侧枝；回程 = 侧枝末端实心点；搁置 / 稍后 = 末端空心圈；
+   改道 = 主干在这里折向新方向；做完 = 主干顶端实心点。 */
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function emblem(items, opt) {
+  opt = opt || {};
+  const sw = opt.sw || 1.6, R = 44, maxMin = Math.max(60, ...items.map(i => i.min));
+  const n = items.length; let out = '';
+  const f = x => x.toFixed(1);
+  items.forEach((it, i) => {
+    let ang = (-90 + (360 / n) * i + (it.tilt || 0)) * Math.PI / 180;
+    const L = 10 + (R - 10) * (it.min / maxMin);
+    let x = 0, y = 0, d = 'M0 0';
+    const brs = (it.br || []).slice().sort((a, b) => a.at - b.at);
+    let walked = 0, side = 1;
+    const seg = to => { const len = (to - walked) * L; x += Math.cos(ang) * len; y += Math.sin(ang) * len; d += ` L${f(x)} ${f(y)}`; walked = to; };
+    const tips = [];
+    brs.forEach(b => {
+      seg(b.at);
+      if (b.end === 'swap') { ang += 0.55 * side; side = -side; return; }
+      const bl = 4 + b.min * 0.9, ba = ang + 0.7 * side;
+      const bx = x + Math.cos(ba) * bl, by = y + Math.sin(ba) * bl;
+      out += `<path d="M${f(x)} ${f(y)} Q${f(x + Math.cos(ang + .35 * side) * bl * .6)} ${f(y + Math.sin(ang + .35 * side) * bl * .6)} ${f(bx)} ${f(by)}" fill="none" stroke="currentColor" stroke-width="${sw * .8}" stroke-linecap="round"/>`;
+      tips.push(b.end === 'done' ? `<circle cx="${f(bx)}" cy="${f(by)}" r="${sw * 1.05}" fill="currentColor"/>` : `<circle cx="${f(bx)}" cy="${f(by)}" r="${sw * 1.4}" fill="none" stroke="currentColor" stroke-width="${sw * .7}"/>`);
+      side = -side;
+    });
+    seg(1);
+    out += `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    out += tips.join('');
+    if (it.done) out += `<circle cx="${f(x)}" cy="${f(y)}" r="${sw * 1.5}" fill="currentColor"/>`;
+  });
+  out += `<circle cx="0" cy="0" r="${sw * 1.3}" fill="currentColor"/>`;
+  return `<svg viewBox="-50 -50 100 100" aria-label="纹章">${out}</svg>`;
+}
+const TODAY = [
+  { min: 45, done: true, br: [{ at: .22, min: 6, end: 'done' }, { at: .55, min: 3, end: 'parked' }] },
+  { min: 28, done: true, tilt: 12, br: [{ at: .45, min: 8, end: 'swap' }, { at: .7, min: 4, end: 'done' }] },
+  { min: 34, done: true, br: [{ at: .35, min: 5, end: 'done' }] },
+  { min: 18, done: false, tilt: -8, br: [{ at: .5, min: 4, end: 'done' }, { at: .8, min: 2, end: 'later' }] },
+];
+function randomDay(seed) {
+  const r = rng(seed), n = 1 + Math.floor(r() * 5);
+  if (r() < .14) return null;
+  return Array.from({ length: n }, () => ({ min: 12 + r() * 50, done: r() > .2, tilt: (r() - .5) * 30,
+    br: Array.from({ length: Math.floor(r() * 3) }, () => ({ at: .15 + r() * .75, min: 2 + r() * 8, end: ['done', 'done', 'parked', 'later', 'swap'][Math.floor(r() * 5)] })) }));
+}
+const WEEK = ['一', '二', '三', '四', '五', '六', '日'].map((d, i) => ({ d, items: i === 3 ? TODAY : i > 3 ? null : randomDay(7 + i * 13) }));
+
+/* ---------- 四个界面（三版共用同一份结构，只换样式） ---------- */
+const islands = `
+  <div class="desk">
+    <span class="island"><span class="tag">主线</span><span class="ttl">写完报告第 3 节</span><span class="time">18:42</span><button>被打断</button><button>完成</button><button>–</button></span>
+    <span class="island detour"><span class="tag">岔路 1/3</span><span class="ttl">修网络</span><span class="sub">← 写完报告第 3 节</span><span class="time">04:12</span><button>被打断</button><button>岔路完成</button><button>–</button></span>
+    <div class="cap">现有灵动岛（原样，本轮不动）</div>
+  </div>`;
+
+const panelNow = `
+  <div class="slot"><div class="lbl">中控面板 · 现在</div>
+  <div class="surface panel">
+    <div class="ph"><span class="brand">一事一毕</span><span class="conn">已连接中控</span></div>
+    <div class="seg"><span class="on">现在</span><span>统计</span></div>
+    <div class="now">
+      <div class="eyebrow">主线 · 坚定档</div>
+      <div class="title">写完报告第 3 节</div>
+      <div class="clock"><b>18:42</b><span>剩余 · 时间盒 45 分钟</span></div>
+      <div class="prog"><i style="width:58%"></i></div>
+    </div>
+    <div class="block">
+      <div class="sec-h"><span>这一件里的岔路</span><span>2 / 3</span></div>
+      <ol class="trail">
+        <li class="main"><span class="node"></span><div><b>写完报告第 3 节</b><small>主线 · 已专注 26 分钟</small></div><span class="t">进行中</span></li>
+        <li class="done"><span class="node"></span><div><b>修网络</b><small>紧急不重要 · 已回程</small></div><span class="t">6 分</span></li>
+        <li class="parked"><span class="node"></span><div><b>查报错代码</b><small>重要不紧急 · 搁置，收尾时提醒</small></div><span class="t">—</span></li>
+      </ol>
+    </div>
+    <div class="actions">
+      <button class="btn primary grow">完成主线</button>
+      <button class="btn">我被打断了</button>
+      <button class="btn ghost">暂停 10 分钟</button>
+    </div>
+    <div class="next"><span class="in">下一件事，例如：写完 3.3 节</span><button class="btn">开始</button></div>
+    <div class="foot"><span><kbd>Alt</kbd> + <kbd>B</kbd> 登记岔路 · 置换额度：可用</span><span>稍后清单 <b>3</b></span></div>
+  </div></div>`;
+
+const askCard = `
+  <div class="slot"><div class="lbl">切换提问卡（坚定档）</div>
+  <div class="surface card">
+    <div class="eyebrow">你正在主线上</div>
+    <h3>这一步属于「写完报告第 3 节」吗？</h3>
+    <span class="site">正在打开 zhihu.com</span>
+    <div class="stackbtn">
+      <button class="btn primary">返回</button>
+      <button class="btn">属于，继续</button>
+      <button class="btn">这是突发情况</button>
+    </div>
+    <div class="link">记到稍后 · Esc = 返回</div>
+  </div></div>`;
+
+const backCard = `
+  <div class="slot"><div class="lbl">回程卡</div>
+  <div class="surface card">
+    <div class="eyebrow">岔路「修网络」结束 · 离开 6 分钟</div>
+    <h3>回到主线「写完报告第 3 节」</h3>
+    <p>主线还剩 <span class="over">18:42</span></p>
+    <div class="note"><div class="k">断点</div><div class="v">写到 3.2 的第二段，下一步补数据表</div></div>
+    <div class="actions"><button class="btn primary grow">好，继续</button></div>
+  </div></div>`;
+
+const statsPage = () => `
+  <div class="slot"><div class="lbl">中控面板 · 统计</div>
+  <div class="surface panel">
+    <div class="ph"><span class="brand">一事一毕</span><span class="conn">已连接中控</span></div>
+    <div class="seg"><span>现在</span><span class="on">统计</span></div>
+    <div class="range"><span class="on">本周</span><span>本月</span><span>全部</span></div>
+    <div class="hero"><div class="k">我的专注 · 本周</div><div class="v"><b>6</b><span>小时</span><b>40</b><span>分</span></div><div class="s">做完 9 件事 · 已连续专注 4 天</div></div>
+    <div class="emb">${emblem(TODAY)}
+      <div><div class="season">第一季 · 纹样</div>
+      <div class="read">今天 <b>4</b> 件事，岔出去 <b>6</b> 次，回来 <b>4</b> 次，改道 <b>1</b> 次。</div></div>
+    </div>
+    <div class="week">${WEEK.map((w, i) => `<div class="${i === 3 ? 'today' : ''}">${w.items ? emblem(w.items, { sw: 2.4 }) : '<svg viewBox="-50 -50 100 100"><circle r="2.5" fill="currentColor" opacity=".35"/></svg>'}${w.d}</div>`).join('')}</div>
+    <div class="kpis">
+      <div class="kpi"><b>7/9</b><span>按时完成</span></div>
+      <div class="kpi"><b>12</b><span>岔路</span></div>
+      <div class="kpi"><b>10</b><span>回程</span></div>
+      <div class="kpi"><b>5</b><span>拦下分心</span></div>
+    </div>
+    <div class="actions"><button class="btn grow">生成本轮分享图</button></div>
+  </div></div>`;
+
+document.querySelectorAll('.version .stage').forEach(st => {
+  st.innerHTML = islands + `<div class="screens">${panelNow}${askCard}${backCard}${statsPage()}</div>`;
+});
+
+/* ---------- 切换版本、C 的浅深色 ---------- */
+const pickV = document.getElementById('pickV'), pickM = document.getElementById('pickM');
+pickV.onclick = e => {
+  const v = e.target.dataset.v; if (!v) return;
+  pickV.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target));
+  document.querySelectorAll('.version').forEach(s => s.hidden = !(v === 'all' || s.dataset.ver === v));
+  pickM.hidden = !(v === 'all' || v === 'C');
+};
+pickM.onclick = e => {
+  const m = e.target.dataset.m; if (!m) return;
+  pickM.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target));
+  document.querySelector('.vC').classList.toggle('dark', m === 'dark');
+};
+if (location.hash === '#dark') pickM.querySelector('[data-m=dark]').click();
+</script>
+</body>
+</html>

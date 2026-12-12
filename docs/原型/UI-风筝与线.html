@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>一事一毕 · 风筝与线（概念 + 动画原型）</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #0b0c14; color: #f2ece4; font: 14px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  display: flex; flex-direction: column; align-items: center; -webkit-font-smoothing: antialiased; }
+.stage { position: relative; width: min(calc(100vw - 32px), calc((100vh - 150px) * 16 / 9)); aspect-ratio: 16 / 9; margin-top: 12px; border-radius: 22px; overflow: hidden; }
+.stage svg { display: block; width: 100%; height: 100%; }
+svg text { font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+.num { font-family: "Bahnschrift", "Segoe UI", sans-serif; }
+.serif { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif; }
+.bead { cursor: pointer; }
+.bead:hover text { text-decoration: underline; text-underline-offset: 4px; }
+
+/* 灵动岛：形状 / 尺寸 / 结构照搬 content.js，只换配色 */
+.isle { position: absolute; top: 2.2%; left: 50%; transform: translateX(-50%); }
+.island { display: inline-flex; align-items: center; gap: 8px; background: #111218; color: #f2ece4; border-radius: 999px;
+  padding: 7px 8px 7px 14px; font-size: 13px; line-height: 1.2; box-shadow: 0 6px 24px rgba(0,0,0,.28);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; white-space: nowrap; }
+.island .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #ff5a3c; color: #fff; }
+.island.detour { background: #241a33; }
+.island.detour .tag { background: #f2ece4; color: #241a33; }
+.island .sub { color: #a9a3b8; font-size: 12px; }
+.island .time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.island button { all: unset; cursor: pointer; font-size: 12px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.1); color: #f2ece4; }
+
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 12px 0 4px; }
+.ctrl button { border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; background: rgba(255,255,255,.08); color: #f2ece4; }
+.ctrl button:hover { background: rgba(255,255,255,.16); }
+.ctrl button.play { background: #ff5a3c; color: #fff; }
+.ctrl .sep { width: 1px; background: rgba(255,255,255,.15); margin: 4px 6px; }
+.cap { font-size: 12px; color: #a9a3b8; text-align: center; max-width: 1100px; padding: 0 16px 12px; }
+.cap b { color: #f2ece4; font-weight: 600; }
+.cap .t { display: inline-block; padding: 0 7px; border-radius: 999px; margin-right: 6px; font-size: 11px; }
+.cap .t.shou { background: rgba(255,255,255,.14); } .cap .t.fang { background: #ff5a3c; color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <svg id="svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#151a3d"/><stop offset=".46" stop-color="#3a3a78"/><stop offset=".8" stop-color="#9d5f86"/><stop offset="1" stop-color="#f2916f"/>
+      </linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffd9c9" stop-opacity=".9"/><stop offset="1" stop-color="#ffd9c9" stop-opacity="0"/></radialGradient>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <g id="trailShape"></g>
+    </defs>
+    <rect width="1280" height="720" fill="url(#sky)"/>
+    <g id="stars"></g>
+    <rect id="night" width="1280" height="720" fill="#05060f" opacity="0"/>
+    <g id="wind" opacity="0"></g>
+    <path d="M0 640 C 200 600, 380 625, 560 652 S 920 598, 1280 632 L1280 720 L0 720Z" fill="#0f1020" id="hill"/>
+
+    <!-- 一轮小结：轨迹 → 纹章 -->
+    <g id="trails"></g>
+
+    <!-- 线 -->
+    <g id="threads" fill="none" stroke="#f2ece4" stroke-width="1.4" stroke-linecap="round"></g>
+    <g id="parked" opacity="0">
+      <line id="pkLine" stroke="#f2ece4" stroke-width="1"/><circle id="pkBell" r="5" fill="none" stroke="#f2ece4" stroke-width="1.4"/>
+      <text id="pkText" font-size="12" fill="#e7dff0">查资料 · 搁置</text>
+    </g>
+
+    <!-- 线轴 = 主线 -->
+    <g id="spoolG" opacity="0">
+      <path id="arcPath" fill="none"/>
+      <text font-size="15" fill="#f2ece4" letter-spacing="3"><textPath id="arcText" href="#arcPath" startOffset="44%" text-anchor="middle">写完报告第 3 节 · 主线</textPath></text>
+      <g id="spoolRot">
+        <circle id="spoolDisk" fill="#111218" stroke="rgba(255,255,255,.1)" stroke-width="1"/>
+        <g id="rings" fill="none" stroke="#f2ece4" stroke-width="2.2"></g>
+        <circle id="notch" r="3" fill="#ff5a3c"/>
+      </g>
+      <text id="clock" class="num" text-anchor="middle" font-size="44" font-weight="600" fill="#f2ece4">45:00</text>
+      <text id="clockSub" text-anchor="middle" font-size="12" fill="#a9a3b8">剩余 · 共 45′</text>
+      <g id="later"></g>
+    </g>
+
+    <!-- 风筝 -->
+    <g id="kites"></g>
+
+    <!-- 专注时的操作（收） -->
+    <g id="ctrlG" opacity="0"></g>
+    <!-- 一阵风：切换提问 -->
+    <g id="askG" opacity="0"></g>
+    <!-- 回程后的继续 -->
+    <g id="contG" opacity="0"></g>
+    <!-- 开场 / 小结 / 图鉴文字 -->
+    <g id="introG" opacity="0">
+      <text x="80" y="150" font-size="14" fill="#e7dff0" letter-spacing="4">开一件事</text>
+      <text x="80" y="200" font-size="34" fill="#f2ece4" class="serif">心有旁骛，亦有归途</text>
+      <text x="80" y="232" font-size="14" fill="#c9c1d6">只写一件事，给它一个时间盒。它就是你的线轴。</text>
+    </g>
+    <g id="sumG" opacity="0">
+      <text x="80" y="170" font-size="14" fill="#c9c1d6" letter-spacing="4">这一轮 · 先歇一会</text>
+      <text x="80" y="232" font-size="56" class="num" fill="#f2ece4">2 小时 05 分</text>
+      <text x="80" y="272" font-size="17" fill="#e7dff0">放飞 3 只风筝，收回 3 只；搁置 1 件。</text>
+      <text x="80" y="300" font-size="14" fill="#a9a3b8">风筝飞过的轨迹，就是这一轮的形状。</text>
+      <text x="1190" y="150" font-size="30" fill="#ffb3a2" class="serif" writing-mode="tb" letter-spacing="10">岔路成纹，归途成章</text>
+    </g>
+    <g id="dexG" opacity="0"></g>
+    <g id="sumBeads" opacity="0"></g>
+    <text id="stepTag" x="1250" y="700" text-anchor="end" font-size="12" fill="#a9a3b8"></text>
+  </svg>
+  <div class="isle" id="isle"><span class="island" id="island"></span></div>
+</div>
+
+<div class="ctrl">
+  <button data-s="start">① 开始一件事</button>
+  <button data-s="detour">② 登记岔路</button>
+  <button data-s="deeper">③ 再开一层</button>
+  <button data-s="gust">④ 一阵风（切换提问）</button>
+  <button data-s="reel">⑤ 回程收线</button>
+  <button data-s="summary">⑥ 一轮小结</button>
+  <button data-s="dex">⑦ 图鉴 / 换季</button>
+  <span class="sep"></span>
+  <button class="play" data-s="auto">▶ 自动播放</button>
+  <button data-s="reset">重置</button>
+</div>
+<div class="cap" id="cap">主线是线轴，岔路是风筝。<span class="t shou">收</span>专注进行中只有很慢、很小的环境动画（线轻轻摆、风筝缓慢漂浮）；<span class="t fang">放</span>放飞、收线、一轮小结这些不打扰专注的时刻完整演出。系统开了“减少动画”时直接显示终态。</div>
+
+<script>
+(function () {
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let INSTANT = RM;
+const ACC = '#ff5a3c', SILK = '#f2ece4';
+
+/* ---------------- 状态 ---------------- */
+const SP = { x: 300, y: 505, r: 92 };
+const O = { x: SP.x + SP.r * Math.cos(-0.7), y: SP.y + SP.r * Math.sin(-0.7) };   // 线从线轴右上方放出
+const KDEF = [
+  { name: '修网络', min: '10′', tx: 700, ty: 300 },
+  { name: '查报错代码', min: '8′', tx: 930, ty: 196 },
+  { name: '搜索论坛', min: '5′', tx: 1105, ty: 118 },
+];
+let S;
+function fresh() {
+  S = { spool: 0, wound: 0, rot: 0, clock: 2700, running: false, ctrl: 0, intro: 0, ask: 0, askK: -1, wind: 0, cont: 0, night: 0,
+    trails: 0, emb: 0, sum: 0, dex: 0, parked: 0, later: 0, note: 0, island: 0, islandDetour: false, depth: 0, busy: false,
+    kites: KDEF.map(k => ({ ...k, fly: 0, show: 0, hold: 1 })) };
+}
+fresh();
+
+/* ---------------- 补间 ---------------- */
+let tweens = [];
+const eio = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const eout = t => 1 - Math.pow(1 - t, 3);
+function tw(obj, key, to, ms, ease) {
+  tweens = tweens.filter(x => !(x.obj === obj && x.key === key));
+  if (INSTANT || !ms) { obj[key] = to; return Promise.resolve(); }
+  return new Promise(res => tweens.push({ obj, key, from: obj[key], to, t0: performance.now(), ms, ease: ease || eio, res }));
+}
+const wait = ms => INSTANT ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+
+/* ---------------- 几何 ---------------- */
+const qb = (a, c, b, t) => ({ x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y });
+const anchorOf = i => i === 0 ? O : { x: KDEF[i - 1].tx, y: KDEF[i - 1].ty };
+const flyCtrl = (a, b) => ({ x: a.x + (b.x - a.x) * .25, y: Math.min(a.y, b.y) - 70 });
+const backCtrl = (a, b) => ({ x: b.x - (b.x - a.x) * .15, y: Math.max(a.y, b.y) + 60 });
+
+/* ---------------- 静态元素 ---------------- */
+(function stars() { const g = $('stars'); let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) el('circle', { cx: (r() * 1280).toFixed(0), cy: (r() * 540).toFixed(0), r: (r() * 1.3 + .3).toFixed(2), fill: '#fff', opacity: (r() * .6 + .2).toFixed(2) }, g); })();
+(function windLines() { const g = $('wind');
+  for (let i = 0; i < 8; i++) { const y = 90 + i * 52; el('path', { d: `M-40 ${y} C 300 ${y - 30}, 700 ${y + 30}, 1320 ${y - 10}`, fill: 'none', stroke: '#fff', 'stroke-opacity': .22, 'stroke-width': 1.2, 'stroke-dasharray': '90 260', class: 'wl' }, g); } })();
+for (let i = 0; i < 9; i++) el('circle', { r: 72 - i * 5.2 }, $('rings'));
+$('spoolDisk').setAttribute('r', SP.r);
+const AR = SP.r + 22;
+$('arcPath').setAttribute('d', `M${SP.x - AR} ${SP.y} A${AR} ${AR} 0 1 1 ${SP.x + AR} ${SP.y}`);
+$('clock').setAttribute('x', SP.x); $('clock').setAttribute('y', SP.y + 14);
+$('clockSub').setAttribute('x', SP.x); $('clockSub').setAttribute('y', SP.y + 36);
+// 稍后清单：收在线轴边的三只小纸鸢
+(function later() { const g = $('later');
+  [[0, 0, -12], [16, 6, 8], [30, -4, 22]].forEach(([dx, dy, r]) => {
+    el('path', { d: 'M0 -13 L9 -2 L0 15 L-9 -2Z', fill: SILK, opacity: .85, transform: `translate(${SP.x + 112 + dx} ${SP.y + 70 + dy}) rotate(${r})` }, g); });
+  const t = el('text', { x: SP.x + 160, y: SP.y + 76, 'font-size': 12, fill: '#e7dff0' }, g); t.textContent = '稍后 3'; })();
+
+// 专注时的操作：沿线轴下方排开的小珠子
+function bead(parent, x, y, label, filled, onClick, size) {
+  const g = el('g', { class: 'bead', transform: `translate(${x} ${y})` }, parent);
+  el('circle', { r: 8, fill: filled ? ACC : 'none', stroke: filled ? ACC : SILK, 'stroke-width': 1.5 }, g);
+  const t = el('text', { x: 16, y: 5, 'font-size': size || 15, fill: SILK }, g); t.textContent = label;
+  if (onClick) g.addEventListener('click', onClick);
+  return g;
+}
+bead($('ctrlG'), SP.x - 140, 652, '完成主线', true);
+bead($('ctrlG'), SP.x - 20, 652, '我被打断了', false, () => run('detour'));
+bead($('ctrlG'), SP.x + 115, 652, '暂停 10 分钟', false);
+el('text', { x: SP.x - 140, y: 690, 'font-size': 12, fill: '#a9a3b8' }, $('ctrlG')).textContent = 'Alt + B 登记岔路 · 置换额度：可用';
+
+bead($('sumBeads'), 88, 600, '保存分享图', true);
+bead($('sumBeads'), 220, 600, '看本周图鉴', false, () => run('dex'));
+
+// 风筝
+const kiteEls = S.kites.map((k, i) => {
+  const g = el('g', { opacity: 0 }, $('kites'));
+  const body = el('g', {}, g);
+  const tail = el('path', { fill: 'none', stroke: SILK, 'stroke-width': 1.3, opacity: .9 }, body);
+  const bows = el('g', { fill: ACC }, body);
+  el('path', { d: 'M0 -58 L42 -8 L0 66 L-42 -8Z', fill: '#f7f1e8', stroke: 'rgba(0,0,0,.12)' }, body);
+  const stripe = el('path', { d: 'M0 -58 L42 -8 L-42 -8Z', fill: ACC, opacity: 0 }, body);
+  el('path', { d: 'M0 -58 L0 66 M-42 -8 L42 -8', stroke: 'rgba(27,29,42,.25)', 'stroke-width': 1 }, body);
+  const name = el('text', { y: 6, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: '#1b1d2a' }, body); name.textContent = k.name;
+  const min = el('text', { y: 24, 'text-anchor': 'middle', 'font-size': 11, fill: '#6b6878' }, body); min.textContent = k.min;
+  // 断点备注：回程时尾巴展开成一条长绸带
+  const ribbon = el('path', { id: 'rb' + i, d: 'M0 66 C 30 150, 150 170, 250 205 S 430 250, 520 232', fill: 'none', stroke: SILK, 'stroke-width': 18, 'stroke-opacity': .14, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1, 'stroke-dashoffset': 1 }, g);
+  const rt = el('text', { 'font-size': 14, fill: SILK, dy: 5, opacity: 0 }, g);
+  const tp = el('textPath', { href: '#rb' + i, startOffset: '4%' }, rt); tp.textContent = '断点 · 写到 3.2 的第二段，下一步补数据表';
+  return { g, body, tail, bows, stripe, ribbon, rt };
+});
+
+// 一轮小结：轨迹（飞出 + 收回）
+const TS = 0.27; const CEN = { x: 640, y: 380 };
+(function trailShape() {
+  const g = $('trailShape');
+  KDEF.forEach((k, i) => {
+    const a = anchorOf(i), b = { x: k.tx, y: k.ty }, c1 = flyCtrl(a, b), c2 = backCtrl(a, b);
+    const n = p => `${((p.x - O.x) * TS).toFixed(1)} ${((p.y - O.y) * TS).toFixed(1)}`;
+    el('path', { d: `M${n(a)} Q${n(c1)} ${n(b)} Q${n(c2)} ${n(a)}`, fill: 'none', stroke: i === 2 ? ACC : SILK, 'stroke-width': 2, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', pathLength: 1, 'stroke-dasharray': 1, 'stroke-dashoffset': 1, class: 'trailp' }, g);
+    el('circle', { cx: ((b.x - O.x) * TS).toFixed(1), cy: ((b.y - O.y) * TS).toFixed(1), r: 3.2 / 1, fill: i === 2 ? ACC : SILK, class: 'trailk', opacity: 0 }, g);
+  });
+})();
+const trailWorld = el('use', { href: '#trailShape', filter: 'url(#soft)' }, $('trails'));
+const copies = [];
+for (let k = 0; k < 6; k++) for (const m of [1, -1]) copies.push({ k, m, u: el('use', { href: '#trailShape', opacity: 0, filter: 'url(#soft)' }, $('trails')) });
+const hoop = el('circle', { cx: CEN.x, cy: CEN.y, r: 232, fill: 'none', stroke: SILK, 'stroke-opacity': .35, 'stroke-width': 1, opacity: 0 }, $('trails'));
+const hub = el('circle', { cx: CEN.x, cy: CEN.y, r: 5, fill: ACC, opacity: 0 }, $('trails'));
+
+// 图鉴 / 换季（一屏带过）
+(function dex() {
+  const g = $('dexG');
+  el('text', { x: 80, y: 120, 'font-size': 14, fill: '#c9c1d6', 'letter-spacing': 4 }, g).textContent = '第一季 · 纹样 · 图鉴';
+  el('text', { x: 80, y: 170, 'font-size': 36, fill: SILK, class: 'serif' }, g).textContent = '这一周放飞的风筝';
+  el('text', { x: 80, y: 200, 'font-size': 14, fill: '#a9a3b8' }, g).textContent = '本周专注 6:40 · 放飞 12 只 · 收回 10 只 · 每天一枚纹章';
+  const days = ['一', '二', '三', '四', '五', '六', '日'];
+  days.forEach((d, i) => {
+    const x = 150 + i * 163, y = 470 - Math.sin(i / 6 * Math.PI) * 120, today = i === 3, r = today ? 70 : 44;
+    const gg = el('g', { transform: `translate(${x} ${y})`, class: 'dexd', 'data-i': i }, g);
+    el('circle', { r: r + 8, fill: 'url(#glow)', opacity: today ? .35 : .12 }, gg);
+    el('circle', { r, fill: 'rgba(5,6,15,.45)', stroke: today ? ACC : SILK, 'stroke-opacity': today ? 1 : .3 }, gg);
+    if (i === 1 || i > 4) el('circle', { r: 2.5, fill: SILK, opacity: .5 }, gg);
+    else for (let k = 0; k < 6; k++) for (const m of [1, -1]) el('use', { href: '#trailShape', transform: `rotate(${k * 60 + i * 17}) scale(${(today ? .3 : .19)} ${(today ? .3 : .19) * m})` }, gg);
+    el('text', { y: r + 26, 'text-anchor': 'middle', 'font-size': 12, fill: today ? SILK : '#a9a3b8' }, gg).textContent = '周' + d + (today ? ' · 今天' : '');
+  });
+  el('text', { x: 1200, y: 660, 'text-anchor': 'end', 'font-size': 12, fill: '#a9a3b8' }, g).textContent = '换季 = 换一种画法，风筝和线的骨架数据不变；旧季的纹章永久保留';
+})();
+
+/* ---------------- 每帧绘制 ---------------- */
+let T0 = performance.now();
+function frame(now) {
+  const t = (now - T0) / 1000;
+  for (const x of tweens.slice()) {
+    const p = Math.min(1, (now - x.t0) / x.ms); x.obj[x.key] = x.from + (x.to - x.from) * x.ease(p);
+    if (p >= 1) { tweens.splice(tweens.indexOf(x), 1); x.res(); }
+  }
+  draw(RM ? 0 : t);
+  requestAnimationFrame(frame);
+}
+function draw(t) {
+  $('spoolG').setAttribute('opacity', S.spool);
+  $('spoolRot').setAttribute('transform', `translate(${SP.x} ${SP.y}) rotate(${S.rot})`);
+  $('notch').setAttribute('cx', 0); $('notch').setAttribute('cy', -SP.r + 9);
+  const rings = $('rings').children, shown = Math.ceil(S.wound * rings.length * (S.clock / 2700));
+  for (let i = 0; i < rings.length; i++) rings[i].setAttribute('stroke-opacity', i < shown ? .55 - i * .03 : 0);
+  const c = Math.max(0, Math.round(S.clock)); $('clock').textContent = String(Math.floor(c / 60)).padStart(2, '0') + ':' + String(c % 60).padStart(2, '0');
+  $('ctrlG').setAttribute('opacity', S.ctrl); $('introG').setAttribute('opacity', S.intro);
+  $('later').setAttribute('opacity', S.later);
+  $('night').setAttribute('opacity', S.night * .82); $('stars').setAttribute('opacity', .15 + S.night * .85);
+  $('hill').setAttribute('opacity', 1 - S.dex * .6);
+  // 风
+  $('wind').setAttribute('opacity', S.wind);
+  for (const w of $('wind').children) w.setAttribute('stroke-dashoffset', -((t * 260) % 350));
+
+  // 风筝位置（专注时只有极慢的漂浮）
+  const pos = [];
+  S.kites.forEach((k, i) => {
+    const a = i === 0 ? O : pos[i - 1], b = { x: k.tx, y: k.ty };
+    let p = qb(a, flyCtrl(a, b), b, k.fly);
+    const sway = Math.min(1, k.fly * 1.4);
+    p = { x: p.x + Math.sin(t * .45 + i * 1.7) * 5 * sway + S.wind * 46 * (i + 1) / 3 * sway,
+          y: p.y + Math.cos(t * .38 + i) * 4 * sway + S.wind * 12 * sway };
+    pos.push(p);
+    const tilt = -8 + Math.sin(t * .4 + i) * 3 * sway + S.wind * 20 * sway + Math.sin(t * 7 + i) * S.wind * 3;
+    const sc = .55 + .45 * Math.min(1, k.fly * 2.2);
+    const E = kiteEls[i];
+    E.g.setAttribute('opacity', k.show);
+    E.g.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${tilt.toFixed(2)}) scale(${sc.toFixed(3)})`);
+    const top = S.depth - 1 === i;
+    E.stripe.setAttribute('opacity', top ? .9 : 0);
+    const w1 = Math.sin(t * 1.1 + i) * 7, w2 = Math.cos(t * .9 + i) * 7;
+    E.tail.setAttribute('d', `M0 66 q${10 + w1} 18 0 36 q${-10 + w2} 18 0 36 q${8 + w1} 16 2 32`);
+    E.bows.innerHTML = '';
+    [[w1 * .5, 102], [w2 * .5, 138]].forEach(([x, y]) => el('path', { d: `M${x - 6} ${y - 4} L${x + 6} ${y + 4} M${x - 6} ${y + 4} L${x + 6} ${y - 4}`, stroke: ACC, 'stroke-width': 3, 'stroke-linecap': 'round' }, E.bows));
+    E.ribbon.setAttribute('stroke-dashoffset', 1 - (i === 0 ? S.note : 0));
+    E.rt.setAttribute('opacity', i === 0 ? Math.max(0, S.note * 1.6 - .6) : 0);
+    E.tail.setAttribute('opacity', i === 0 ? .9 * (1 - S.note) : .9);
+    E.bows.setAttribute('opacity', i === 0 ? 1 - S.note : 1);
+  });
+
+  // 线：线轴 → 第 1 只 → 第 2 只 → 第 3 只（串在同一根线上）
+  const th = $('threads'); th.innerHTML = '';
+  let prev = O;
+  const taut = S.depth >= 3 ? 1 : 0;
+  S.kites.forEach((k, i) => {
+    if (k.show < .02) return;
+    const p = pos[i], len = Math.hypot(p.x - prev.x, p.y - prev.y);
+    const sag = (taut ? 4 : 30) * len / 300, tremble = taut ? Math.sin(t * 31 + i) * 1.4 : 0;
+    const cx = (prev.x + p.x) / 2, cy = (prev.y + p.y) / 2 + sag + tremble;
+    el('path', { d: `M${prev.x.toFixed(1)} ${prev.y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${p.x.toFixed(1)} ${(p.y + 66 * .55).toFixed(1)}`, opacity: k.show, 'stroke-opacity': taut ? .95 : .8 }, th);
+    if (i === 0) { // 搁置的岔路：挂在第一段线上的小风铃
+      const m = qb(prev, { x: cx, y: cy }, { x: p.x, y: p.y + 36 }, .42), sw = Math.sin(t * .8) * 2;
+      $('pkLine').setAttribute('x1', m.x); $('pkLine').setAttribute('y1', m.y); $('pkLine').setAttribute('x2', m.x + sw); $('pkLine').setAttribute('y2', m.y + 18);
+      $('pkBell').setAttribute('cx', m.x + sw); $('pkBell').setAttribute('cy', m.y + 23);
+      $('pkText').setAttribute('x', m.x + 12); $('pkText').setAttribute('y', m.y + 40);
+    }
+    prev = { x: p.x, y: p.y + 66 * .55 };
+  });
+  $('parked').setAttribute('opacity', S.parked * S.kites[0].show * (1 - S.note));
+  const tt = document.getElementById('tautHint') || el('text', { id: 'tautHint', 'font-size': 12, fill: '#ffd0c4', 'text-anchor': 'end' }, $('svg'));
+  tt.textContent = '线绷紧了：离主线三步远'; tt.setAttribute('x', pos[2].x - 60); tt.setAttribute('y', pos[2].y - 50);
+  tt.setAttribute('opacity', taut * S.kites[2].show * (1 - S.ask));
+
+  // 一阵风：问句和三个选项沿风向排开
+  $('askG').setAttribute('opacity', S.ask);
+  if (S.askK >= 0) { const p = pos[S.askK]; $('askG').setAttribute('transform', `translate(${(p.x - 90).toFixed(1)} ${(p.y + 8).toFixed(1)})`); }
+  $('contG').setAttribute('opacity', S.cont);
+  if (S.kites[0].show) { const p = pos[0]; $('contG').setAttribute('transform', `translate(${(p.x + 40).toFixed(1)} ${(p.y + 196).toFixed(1)})`); }
+
+  // 小结：轨迹 → 旋转复制成纹章
+  const b = eio(Math.min(1, S.emb * 2)), e2 = eio(Math.max(0, S.emb * 2 - 1));
+  const sc = (1 / TS) + (1 - 1 / TS) * b;
+  trailWorld.setAttribute('transform', `translate(${O.x + (CEN.x - O.x) * b} ${O.y + (CEN.y - O.y) * b}) scale(${sc})`);
+  trailWorld.setAttribute('opacity', S.trails);
+  for (const p of document.querySelectorAll('#trailShape .trailp')) p.setAttribute('stroke-dashoffset', 1 - Math.min(1, S.trails * 1.05));
+  for (const p of document.querySelectorAll('#trailShape .trailk')) p.setAttribute('opacity', Math.max(0, S.trails * 2 - 1));
+  const spin = S.emb > 0 ? t * 2 * e2 : 0;
+  copies.forEach(({ k, m, u }) => {
+    u.setAttribute('opacity', e2 * S.trails);
+    u.setAttribute('transform', `translate(${CEN.x} ${CEN.y}) rotate(${k * 60 * e2 + spin}) scale(1 ${1 + (m - 1) * e2})`);
+  });
+  hoop.setAttribute('opacity', e2 * (1 - S.dex)); hub.setAttribute('opacity', e2 * (1 - S.dex));
+  $('trails').setAttribute('opacity', 1 - S.dex);
+  $('sumG').setAttribute('opacity', S.sum * (1 - S.dex)); $('sumBeads').setAttribute('opacity', S.sum * (1 - S.dex));
+  $('dexG').setAttribute('opacity', S.dex);
+  $('dexG').querySelectorAll('.dexd').forEach((g, i) => { const x = 150 + i * 163, y = 470 - Math.sin(i / 6 * Math.PI) * 120 + Math.sin(t * .5 + i) * 4;
+    g.setAttribute('transform', `translate(${x} ${y.toFixed(1)}) rotate(${(t * 3 + i * 20) % 360})`); g.querySelector('text').setAttribute('transform', `rotate(${-((t * 3 + i * 20) % 360)})`); });
+
+  // 灵动岛：主线态 / 岔路态，只换颜色
+  const isle = $('isle'); isle.style.opacity = S.island;
+  const d = S.islandDetour && S.depth > 0 ? S.kites[S.depth - 1] : null;
+  const html = d
+    ? `<span class="tag">岔路 ${S.depth}/3</span><span class="ttl">${d.name}</span><span class="sub">← ${S.depth > 1 ? S.kites[S.depth - 2].name : '写完报告第 3 节'}</span><span class="time">04:12</span><button>被打断</button><button>岔路完成</button><button>–</button>`
+    : `<span class="tag">主线</span><span class="ttl">写完报告第 3 节</span><span class="time">${$('clock').textContent}</span><button>被打断</button><button>完成</button><button>–</button>`;
+  const isl = $('island'); if (isl.dataset.h !== html) { isl.innerHTML = html; isl.dataset.h = html; } isl.classList.toggle('detour', !!d);
+}
+setInterval(() => { if (S.running && !INSTANT) S.clock = Math.max(0, S.clock - 1); }, 1000);
+
+/* ---------------- 问句 / 继续 ---------------- */
+function buildAsk(k) {
+  const g = $('askG'); g.innerHTML = '';
+  const kk = S.kites[k];
+  el('text', { x: 0, y: -40, 'font-size': 13, fill: '#e7dff0', 'text-anchor': 'end' }, g).textContent = '一阵风 · 正在打开 zhihu.com';
+  el('text', { x: 0, y: -8, 'font-size': 26, fill: SILK, 'text-anchor': 'end' }, g).textContent = `这一步属于「${kk.name}」吗？`;
+  bead(g, -540, 36, '返回', true, () => run('calm'), 16);
+  bead(g, -440, 74, '属于，继续', false, () => run('calm'), 16);
+  bead(g, -340, 112, '这是突发情况', false, () => run('deeper'), 16);
+  el('text', { x: -540, y: 152, 'font-size': 12, fill: '#a9a3b8' }, g).textContent = '记到稍后 · Esc = 返回';
+}
+(function buildCont() { const g = $('contG'); bead(g, 300, 40, '好，继续', true, () => run('resume'), 16); })();
+
+/* ---------------- 步骤 ---------------- */
+const steps = {
+  async start() {
+    S.island = 0; tw(S, 'intro', 1, 700);
+    await tw(S, 'spool', 1, 900);
+    tw(S, 'rot', S.rot + 360, 1600, eout);
+    await tw(S, 'wound', 1, 1600, eout);
+    tw(S, 'later', 1, 600); tw(S, 'ctrl', 1, 800); tw(S, 'island', 1, 800);
+    S.running = true;
+    await wait(900); tw(S, 'intro', 0, 900);
+  },
+  async detour() { if (S.depth >= 3) return; return fly(S.depth); },
+  async deeper() { await steps.calm(); if (S.depth >= 3) return; return fly(S.depth); },
+  async gust() {
+    if (S.depth === 0) await fly(0);
+    S.askK = S.depth - 1; buildAsk(S.askK);
+    tw(S, 'ctrl', .25, 500);
+    await tw(S, 'wind', 1, 900);
+    await tw(S, 'ask', 1, 700);
+  },
+  async calm() { tw(S, 'ask', 0, 500); await tw(S, 'wind', 0, 900); tw(S, 'ctrl', 1, 500); },
+  async reel() {
+    if (S.depth === 0) return;
+    await steps.calm();
+    tw(S, 'ctrl', .25, 400);
+    for (let i = S.depth - 1; i >= 1; i--) {
+      tw(S, 'rot', S.rot - 300, 1500);
+      await tw(S.kites[i], 'fly', 0, 1500);
+      await tw(S.kites[i], 'show', 0, 300);
+      S.depth = i;
+    }
+    tw(S, 'rot', S.rot - 300, 1700);
+    await tw(S.kites[0], 'fly', .5, 1700);
+    S.islandDetour = false;
+    await tw(S, 'note', 1, 1500, eout);
+    await tw(S, 'cont', 1, 500);
+  },
+  async resume() {
+    tw(S, 'cont', 0, 300); tw(S, 'note', 0, 600);
+    tw(S, 'rot', S.rot - 200, 1000);
+    await tw(S.kites[0], 'fly', 0, 1000);
+    await tw(S.kites[0], 'show', 0, 300);
+    S.depth = 0; tw(S, 'parked', 0, 300); tw(S, 'ctrl', 1, 500);
+  },
+  async summary() {
+    if (S.depth > 0) { if (S.note < .5) await steps.reel(); await steps.resume(); }
+    S.running = false;
+    tw(S, 'ctrl', 0, 500); tw(S, 'island', 0, 600); tw(S, 'later', 0, 600); tw(S, 'cont', 0, 300);
+    tw(S, 'spool', 0, 1200); await tw(S, 'night', 1, 1400);
+    await tw(S, 'trails', 1, 2200, eio);
+    await tw(S, 'emb', 1, 3000, eio);
+    await tw(S, 'sum', 1, 800);
+  },
+  async dex() {
+    if (S.emb < 1) await steps.summary();
+    await tw(S, 'dex', 1, 1200);
+  },
+};
+async function fly(i) {
+  const k = S.kites[i];
+  S.depth = i + 1; S.islandDetour = true;
+  tw(S, 'ctrl', .25, 400);
+  if (i === 0) tw(S, 'parked', 1, 1600);
+  tw(k, 'show', 1, 300);
+  tw(S, 'rot', S.rot + 280, 2000, eout);
+  await tw(k, 'fly', 1, 2000, eout);
+  tw(S, 'ctrl', 1, 600);
+}
+
+let queue = Promise.resolve(), autoOn = false;
+function run(name) {
+  queue = queue.then(() => { $('stepTag').textContent = ''; return steps[name] && steps[name](); }).catch(e => console.error(e));
+  return queue;
+}
+async function auto() {
+  if (autoOn) return; autoOn = true;
+  reset();
+  const seq = [['start', 1200], ['detour', 1400], ['deeper', 1000], ['deeper', 1800], ['gust', 2600], ['reel', 2400], ['resume', 600], ['summary', 3200], ['dex', 0]];
+  for (const [s, w] of seq) { await run(s); await wait(w); }
+  autoOn = false;
+}
+function reset() {
+  tweens = []; fresh();
+  $('askG').innerHTML = ''; S.askK = -1;
+}
+document.querySelector('.ctrl').addEventListener('click', e => {
+  const s = e.target.dataset && e.target.dataset.s; if (!s) return;
+  if (s === 'auto') return auto();
+  if (s === 'reset') { queue = Promise.resolve(); return reset(); }
+  run(s);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && S.ask > .5) run('calm'); });
+
+/* ---------------- 截图用：#f=fly / ask / reel / sum / dex 直接跳到终态 ---------------- */
+const f = (location.hash.match(/f=(\w+)/) || [])[1];
+if (f) {
+  INSTANT = true; S.clock = 1122;
+  const plan = { fly: ['start', 'detour', 'deeper', 'deeper'], ask: ['start', 'detour', 'deeper', 'deeper', 'gust'],
+    reel: ['start', 'detour', 'deeper', 'deeper', 'reel'], sum: ['start', 'detour', 'summary'], dex: ['start', 'detour', 'dex'], focus: ['start'] }[f] || [];
+  (async () => { for (const s of plan) await steps[s](); S.intro = 0; INSTANT = RM; })();
+} else {
+  run('start');
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

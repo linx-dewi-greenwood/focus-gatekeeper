@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 纹章海报 v2：看得出注意力的形状（原型）</title>
+<style>
+  /* 原型：只用于挑方案，不是正式代码。纹章和海报用 stats.jsonl 的真实记录；积木墙里的甲、乙是模拟数据 */
+  body { margin: 0; background: #ebe8df; color: #1d2321; font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  header, section { padding: 28px 40px 4px; max-width: 1280px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p, .lead { margin: 6px 0 0; color: #6b6558; max-width: 1060px; }
+  h2 { margin: 0; font-size: 19px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-top: 12px; align-items: center; }
+  .bar .k { font-size: 13px; color: #6b6558; margin-right: 6px; }
+  .chips { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+  .chip { border: 1px solid #cfc9ba; background: #fbfaf6; border-radius: 999px; padding: 3px 12px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #1d2321; color: #fff; border-color: #1d2321; }
+  .days { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .day { width: 104px; border: 2px solid transparent; border-radius: 12px; padding: 4px; cursor: pointer; background: #f6f3ec; text-align: center; font-size: 12px; color: #4d483f; }
+  .day.on { border-color: #1d2321; }
+  .day svg { display: block; margin: 0 auto 2px; border-radius: 8px; }
+  .read { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 16px; align-items: flex-start; }
+  .read .txt { max-width: 560px; font-size: 13px; color: #4d483f; line-height: 1.8; }
+  .read .txt b { color: #1d2321; }
+  .maker { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 16px; align-items: flex-start; }
+  .ctrl { width: 300px; display: flex; flex-direction: column; gap: 14px; }
+  .ctrl .k { font-size: 13px; color: #6b6558; margin-bottom: 4px; }
+  .ctrl input { width: 100%; box-sizing: border-box; border: 1px solid #cfc9ba; border-radius: 8px; padding: 6px 10px; font: inherit; background: #fbfaf6; }
+  .btn { border: 1px solid #1f6f5c; background: #1f6f5c; color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; align-self: flex-start; }
+  #poster svg { display: block; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  .walls { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; }
+  .wall { width: 280px; }
+  .wall .cap { margin-top: 6px; font-size: 14px; font-weight: 700; }
+  .wall .cap > span { display: block; font-size: 12px; font-weight: 400; color: #6b6558; }
+  .tag { font-size: 11px; border: 1px solid #c9c3b4; border-radius: 999px; padding: 0 7px; color: #8a8170; margin-left: 6px; font-weight: 400; }
+  .notes { padding: 22px 40px 48px; max-width: 1060px; color: #4d483f; }
+  .notes h3 { font-size: 16px; margin: 18px 0 4px; color: #1d2321; }
+  .notes li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>纹章 v2 · 先长出形状，再选笔法</h1>
+  <p>上一版的纹章是“按类型挑一个图案”，看不出那天具体发生了什么。这一版倒过来：<b>先用当天的记录长出一副骨架</b>——每条主线是一根从中心伸出的射线，射线长短是专注时长，接着做就顺着往外长；岔路是 60° 分出去的侧枝（做完的是短枝，搁着的末端留一个小圈）；岔路转成主路时，主线在那里 60° 折出一根新射线。然后把这副骨架像雪花一样按对称复制成一枚纹章，最后用之前讨论过的视觉语言之一（构成、流场、水墨、菌丝、星图、水系……）当“笔法”画出来。</p>
+  <p>所以：<b>形状由数据决定，笔法只决定质感。</b>同一天换笔法，骨架不变；两天就算用同一种笔法，形状也一定不同。</p>
+</header>
+
+<section>
+  <h2>一 · 你的纹章图鉴</h2>
+  <div class="bar">
+    <span><span class="k">笔法</span><span class="chips" id="brushes"></span></span>
+    <span><span class="k">对称</span><span class="chips" id="syms"></span></span>
+  </div>
+  <p class="lead">“自动”按那天的样子配笔法：一直深潜的日子用流场，岔路多的用菌丝，零碎的用星图，有改道的用水系，其余用水墨。纹章大小按当天时长画（同一比例），短的日子就是小小一枚。点一枚，看下面的读图说明和海报。</p>
+  <div class="days" id="days"></div>
+  <div class="read" id="read"></div>
+</section>
+
+<section>
+  <h2>二 · 海报生成器</h2>
+  <div class="maker">
+    <div class="ctrl">
+      <div><div class="k">排版</div><div class="chips" id="layouts"></div></div>
+      <div><div class="k">配色</div><div class="chips" id="palettes"></div></div>
+      <div><div class="k">标题（可改）</div><input id="title"></div>
+      <div style="font-size:12px;color:#6b6558">笔法和对称跟着上面图鉴的选择走；海报里的纹章会放大到铺满。</div>
+      <button class="btn" id="dl">下载 PNG</button>
+    </div>
+    <div id="poster"></div>
+  </div>
+</section>
+
+<section>
+  <h2>三 · 纹章积木（长期累积）</h2>
+  <p class="lead">每天一块圆角拼块：面积 = 当天时长，里面铺满当天的纹章（笔法跟着上面选的走，“自动”时每块各用各的）。新的一天贴着已有拼块往中心靠，以前的不挪位。</p>
+  <div class="walls" id="walls"></div>
+</section>
+
+<div class="notes">
+  <h3>说明</h3>
+  <ul>
+    <li>真实记录要从 12/9 起才带“改道”和岔路分钟数；之前的记录里岔路只有次数，所以侧枝按平均间隔排、长度按事情时长估。积木墙里的甲、乙是模拟数据，能看到改道折出的新射线。</li>
+    <li>配色里“青金”“青花”饱和度偏高，建议只用于用户导出的分享图；统计页默认“一事一毕”配色。</li>
+    <li>导出 PNG 是 1200×1600。</li>
+  </ul>
+</div>
+
+<script>
+const R = [["测试2","d",1793015776211,1793017280381,25,25,0,2,0],["测试3","d",1793018247430,1793018311020,1,1,0,0,0],["写项目定义.md","d",1793090092101,1793093097368,50,50,0,2,0],["rag助手","d",1793098329286,1793101332612,50,50,0,0,0],["一事一毕上github","d",1793103099277,1793106101705,50,50,0,4,0],["一个产品经理面试题模块","s",1793166752336,1793171281368,50,75,0,2,0],["理解精确率和召回率之间的权衡","d",1793171309677,1793172454143,25,19,0,0,0],["focus上github","d",1793174505794,1793176381027,25,31,1,0,0],["pdf转换","d",1793183799934,1793188635575,50,81,0,4,0],["写完报告","s",1793262758077,1793267295130,50,76,1,5,0],["写完需求拆解","d",1793267306909,1793268857659,25,26,0,1,0],["把选举模拟改完","d",1793274125169,1793276229580,50,35,0,1,0],["投递简历","d",1793276242160,1793279240744,50,50,0,5,0],["测试","d",1793350052285,1793350106320,50,1,1,1,0],["找资料","d",1793350129250,1793350182316,25,1,0,0,0],["把prompt搞定","d",1793783207068,1793787717418,50,75,1,4,0],["notion插件","d",1793941584958,1793942285081,25,12,1,0,0],["在obsidian里建信息看板","s",1796621750524,1796626316895,50,76,1,3,0],["在obsidian里正式建立tracker","d",1796626335183,1796628120904,50,30,0,0,0],["boss投递简历","d",1796628729593,1796629454555,25,12,0,0,0],["把今日完成事项计入tracker","d",1796629555076,1796631058044,25,25,0,0,0],["提交git","d",1796631505046,1796631710660,5,3,0,0,0],["备考指南","s",1796632666503,1796633284241,10,10,0,0,0],["登录飞书阅读指南","d",1796633284253,1796633595094,10,5,0,0,0],["阅读并制定计划","s",1796633612358,1796634609671,5,17,0,0,0],["了解今晚做什么","d",1796634609686,1796634924920,5,5,0,0,0],["准备hr面","s",1796634956479,1796638654652,60,62,0,3,0],["等待hr","d",1796638654664,1796639260260,10,10,0,1,0],["去小红书找个设计UI的网站","d",1796712204161,1796712701164,25,8,0,0,0],["确定网站风格","d",1796712714824,1796715615088,50,48,3,3,0],["测试一下新的UI动效","d",1796715733496,1796717983887,25,38,2,1,0],["找到绿色的灵感","d",1796719319378,1796721663571,50,39,0,0,0],["搞清楚选区双层模型","d",1796726788665,1796728523625,30,29,0,0,0],["投完今天的简历","d",1796789846852,1796793267030,50,57,1,1,0],["发布最新的一事一毕","d",1796793310812,1796794994292,50,28,1,1,0]];
+const DAY = 864e5, TZ = 8 * 36e5;
+const f = v => Math.round(v * 10) / 10;
+const sum = a => a.reduce((s, x) => s + x, 0);
+const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${f(2 * r)} 0a${r} ${r} 0 1 0 ${f(-2 * r)} 0`;
+const svg = (layers, label, extra = '') => `<svg width="236" height="236" viewBox="0 0 300 300" role="img" aria-label="${label}">${extra}${layers.map(([d, a]) => d ? `<path d="${d}" ${a}/>` : '').join('')}</svg>`;
+const fmtH = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} 小时${r ? ' ' + r + ' 分' : ''}` : `${r} 分钟`; };
+const INK = '#f4f1ea', AMBER = '#fde68a', WOOD = 'rgba(185,179,166,.55)';
+
+// ---------- 数据：每件事 {idx, day, start, used, parent, via, at, line, det:[{at, end}]} ----------
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function simulate(seed, P) {
+  const r = rng(seed), items = [], parked = [], lines = []; let gap = 0, pendingSwap = null;
+  for (let d = 0; d < 60; d++) {
+    if (d > 1) { if (gap > 0) { gap--; continue; } if (r() < .08) { gap = 1 + Math.floor(r() * 3); continue; } if (r() < .18) continue; }
+    const n = 1 + Math.floor(r() * 4); let m = 13 * 60 + Math.floor(r() * 150);
+    for (let i = 0; i < n; i++) {
+      const used = Math.max(5, Math.round((r() < .5 ? 25 : 50) * (.5 + r() * .9)));
+      let parent = null, via = null, at = 1, line;
+      if (pendingSwap) { parent = pendingSwap.idx; at = pendingSwap.at; via = 'swap'; pendingSwap = null; line = lines.push({}) - 1; }
+      else if (parked.length && r() < P.resume) { const p = parked.splice(Math.floor(r() * parked.length), 1)[0]; parent = p.idx; at = p.at; via = 'parked'; line = lines.push({}) - 1; }
+      else if (lines.length && r() > P.newRoot) { line = lines.length - 1 - Math.floor(r() * Math.min(3, lines.length)); parent = lines[line].last; via = 'cont'; }
+      else line = lines.push({}) - 1;
+      const it = { idx: items.length, day: d, start: m, used, parent, via, at, line, det: [] };
+      const k = r() < P.detRate ? 1 + Math.floor(r() * 3) : 0;
+      for (let j = 0; j < k; j++) {
+        const o = r(), a = (j + 1) / (k + 1), end = o < P.swap && !pendingSwap ? 'swap' : o < P.swap + P.park ? 'parked' : 'done';
+        if (end === 'swap') pendingSwap = { idx: it.idx, at: a };
+        if (end === 'parked') parked.push({ idx: it.idx, at: a });
+        it.det.push({ at: a, end });
+      }
+      lines[line].last = it.idx; items.push(it); m += used + 5 + Math.floor(r() * 30);
+    }
+  }
+  return items;
+}
+const SIM_A = simulate(7, { newRoot: .35, swap: .08, park: .15, resume: .25, detRate: .45 });
+const SIM_B = simulate(21, { newRoot: .12, swap: .16, park: .2, resume: .3, detRate: .7 });
+const dayNo = t => Math.floor((t + TZ) / DAY);
+const d0 = dayNo(R[0][2]), today = dayNo(Date.parse('2026-12-09T12:00:00+08:00'));
+const REAL = []; let realLines = 0;
+R.forEach((r, i) => {
+  const pr = R[i - 1], cont = pr && pr[1] === 's' && r[2] - pr[3] < 45 * 6e4;
+  REAL.push({ idx: i, day: dayNo(r[2]) - d0, start: ((r[2] + TZ) % DAY) / 6e4, used: r[5], parent: cont ? i - 1 : null, via: cont ? 'cont' : null, at: 1,
+    line: cont ? REAL[i - 1].line : realLines++, det: Array.from({ length: r[6] }, (_, j) => ({ at: (j + 1) / (r[6] + 1), end: 'done' })) });
+});
+const STAGES = [
+  { items: SIM_A, days: 2, name: '甲 · 第 2 天', tag: '模拟' },
+  { items: SIM_A, days: 14, name: '甲 · 第 2 周', tag: '模拟' },
+  { items: SIM_A, days: 60, name: '甲 · 第 2 个月', tag: '模拟' },
+  { items: SIM_B, days: 60, name: '乙 · 第 2 个月', tag: '模拟', sep: true },
+  { items: REAL, days: today - d0 + 1, name: '你的真实记录', tag: '10/26 至今' },
+];
+const visible = (items, days) => items.filter(i => i.day < days);
+const memo = new Map();
+const layout = (items, key, fn) => { const k = key + (items === SIM_A ? 'A' : items === SIM_B ? 'B' : 'R'); if (!memo.has(k)) memo.set(k, fn(items)); return memo.get(k); };
+const childVia = vis => { const s = new Set(); vis.forEach(i => { if (i.via === 'swap' || i.via === 'parked') s.add(i.parent + ':' + i.at); }); return s; };
+
+const isTurn = it => it.via === 'swap' || it.via === 'parked';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const leafP = (x0, y0, x1, y1, w) => {
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len * w, ny = (x1 - x0) / len * w;
+  return `M${f(x0)} ${f(y0)}Q${f(mx + nx)} ${f(my + ny)} ${f(x1)} ${f(y1)}Q${f(mx - nx)} ${f(my - ny)} ${f(x0)} ${f(y0)}Z`;
+};
+const PAL = {
+  ink:   { name: '墨线', bg: '#f3efe6', paper: '#f3efe6', mid: '#ddd5c4', ink: '#1d1d1b', accent: '#8c2f1e', text: '#1d1d1b', sub: '#6b6558' },
+  teal:  { name: '青金', bg: '#0f3d40', paper: '#145457', mid: '#1d7f7b', ink: '#cfe6df', accent: '#d9a441', text: '#f1e6c8', sub: '#b9c9c0' },
+  blue:  { name: '青花', bg: '#f6f3ec', paper: '#f6f3ec', mid: '#d6e1f2', ink: '#1f4e9c', accent: '#1f4e9c', text: '#1f4e9c', sub: '#5b77a8' },
+  focus: { name: '一事一毕', bg: '#1d2321', paper: '#232b28', mid: '#2f3a36', ink: '#f4f1ea', accent: '#3fae8f', text: '#f4f1ea', sub: '#b9b3a6' },
+};
+
+// ---------- 一天 → 骨架 ----------
+function dayInfo(its) {
+  const n = its.length, m = sum(its.map(i => i.used)), d = sum(its.map(i => i.det.length)), t = its.filter(isTurn).length;
+  const auto = t > 0 ? 'river' : (d >= 2 && d / n >= 1) ? 'myc' : (n >= 5 && m / n < 25) ? 'star' : (m / n >= 45) ? 'flow' : 'ink';
+  return { n, m, d, t, auto };
+}
+function daysOf(items, upto) {
+  const g = new Map(); visible(items, upto).forEach(it => { if (!g.has(it.day)) g.set(it.day, []); g.get(it.day).push(it); });
+  return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([day, its]) => ({ day, its, q: dayInfo(its), key: (items === REAL ? 'R' : items === SIM_A ? 'A' : 'B') + day }));
+}
+// 坐标以“分钟”为单位，射线朝上（-y）；k = 对称份数（1 = 原样，不对称）
+function skeleton(D, k) {
+  const its = D.its, inDay = new Set(its.map(i => i.idx)), info = {};
+  const roots = its.filter(it => !(inDay.has(it.parent)));
+  const h = k === 1 ? Math.PI : Math.PI / k;
+  const segs = [], nodes = [], dets = [];
+  let ri = 0;
+  const dirv = th => [Math.sin(th), -Math.cos(th)];
+  its.forEach(it => {
+    let S, th, kind = 'main';
+    if (!inDay.has(it.parent)) {
+      const c = roots.length, i = ri++;
+      th = k === 1 ? 2 * Math.PI * i / c + hash(D.day, 5) : (c === 1 ? 0 : -h * .72 + 1.44 * h * i / (c - 1));
+      const [ux, uy] = dirv(th); S = [ux * 5, uy * 5];
+    } else {
+      const p = info[it.parent];
+      if (isTurn(it)) { const a = it.at ?? .6; S = [p.S[0] + (p.E[0] - p.S[0]) * a, p.S[1] + (p.E[1] - p.S[1]) * a]; th = p.th + (hash(it.idx, 3) < .5 ? -1 : 1) * Math.PI / 3; kind = 'turn'; }
+      else { S = p.E; th = p.th + (hash(it.idx, 4) - .5) * .3; }
+    }
+    const L = Math.max(1.5, it.used), [ux, uy] = dirv(th), E = [S[0] + ux * L, S[1] + uy * L];
+    info[it.idx] = { S, E, th };
+    segs.push({ a: S, b: E, kind, used: it.used, th, idx: it.idx });
+    nodes.push({ p: E, used: it.used, kind });
+    it.det.forEach((d, j) => {
+      if (d.end === 'swap') return;
+      const a = d.at, P = [S[0] + (E[0] - S[0]) * a, S[1] + (E[1] - S[1]) * a], dth = th + (j % 2 ? 1 : -1) * Math.PI / 3, l = Math.min(25, Math.max(4, d.min || it.used * .3)), [vx, vy] = dirv(dth);
+      const resumed = it.det && its.some(x => x.via === 'parked' && x.parent === it.idx && x.at === d.at);
+      dets.push({ a: P, b: [P[0] + vx * l, P[1] + vy * l], end: resumed ? 'done' : d.end, th: dth });
+    });
+  });
+  let maxR = 0; [...segs, ...dets].forEach(s => [s.a, s.b].forEach(p => { maxR = Math.max(maxR, Math.hypot(p[0], p[1])); }));
+  return { segs, nodes, dets, maxR };
+}
+
+// ---------- 笔法：在单片（一份对称）里画骨架；R = 纹章半径（像素），sc = 每分钟多少像素 ----------
+const BRUSH_NAME = { auto: '自动', line: '线描', comp: '构成', flow: '流场', ink: '水墨', myc: '菌丝', star: '星图', river: '水系', twig: '枝桠' };
+const T = (p, sc) => [p[0] * sc, p[1] * sc];
+const BRUSH = {
+  line(sk, sc, u, pal) {
+    let o = '', e = '';
+    sk.segs.forEach(s => { const [a, b] = [T(s.a, sc), T(s.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${s.kind === 'turn' ? pal.accent : pal.ink}" stroke-width="${f(u * (.6 + Math.min(2.2, s.used / 30)))}" stroke-linecap="round"/>`; });
+    sk.dets.forEach(d => { const [a, b] = [T(d.a, sc), T(d.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pal.ink}" stroke-width="${f(u * .5)}" stroke-linecap="round"/>`; if (d.end === 'parked') e += `<circle cx="${f(b[0])}" cy="${f(b[1])}" r="${f(u * 1.3)}" fill="${pal.paper}" stroke="${pal.ink}" stroke-width="${f(u * .4)}"/>`; });
+    sk.nodes.forEach(n => { const p = T(n.p, sc); e += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(u * (.8 + Math.sqrt(n.used) * .16))}" fill="${pal.ink}"/>`; });
+    return o + e;
+  },
+  comp(sk, sc, u, pal) {
+    let o = `<circle r="${f(u * 4)}" fill="none" stroke="${pal.ink}" stroke-width="${f(u * .5)}"/>`, e = '';
+    sk.segs.forEach((s, i) => { const [a, b] = [T(s.a, sc), T(s.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pal.mid}" stroke-width="${f(u * 2.4)}"/><line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pal.ink}" stroke-width="${f(u * .35)}"/>`;
+      const r = u * (1 + Math.sqrt(s.used) * .32), big = s.used >= 45;
+      e += big ? `<circle cx="${f(b[0])}" cy="${f(b[1])}" r="${f(r)}" fill="${s.kind === 'turn' ? pal.accent : pal.ink}" opacity=".9"/>`
+               : `<rect x="${f(b[0] - r * .8)}" y="${f(b[1] - r * .8)}" width="${f(r * 1.6)}" height="${f(r * 1.6)}" fill="${s.kind === 'turn' ? pal.accent : pal.ink}" opacity=".85" transform="rotate(${f(s.th * 57.3 + 45)} ${f(b[0])} ${f(b[1])})"/>`; });
+    sk.dets.forEach(d => { const [a, b] = [T(d.a, sc), T(d.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0] * 1.15 - a[0] * .15)}" y2="${f(b[1] * 1.15 - a[1] * .15)}" stroke="${pal.ink}" stroke-width="${f(u * .35)}"/>`; e += `<rect x="${f(b[0] - u)}" y="${f(b[1] - u)}" width="${f(u * 2)}" height="${f(u * 2)}" fill="${d.end === 'parked' ? 'none' : pal.accent}" stroke="${pal.accent}" stroke-width="${f(u * .3)}"/>`; });
+    return o + e;
+  },
+  flow(sk, sc, u, pal) {
+    let d = '', acc = '';
+    const bundle = (A, B, n, seed) => { let s = ''; const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * u * .7, bend = (hash(seed, i) - .5) * u * 4; s += `M${f(A[0] + nx * o * .4)} ${f(A[1] + ny * o * .4)}Q${f((A[0] + B[0]) / 2 + nx * (o + bend))} ${f((A[1] + B[1]) / 2 + ny * (o + bend))} ${f(B[0] + nx * o)} ${f(B[1] + ny * o)}`; } return s; };
+    sk.segs.forEach(s => { const b = bundle(T(s.a, sc), T(s.b, sc), 2 + Math.min(8, Math.round(s.used / 7)), s.idx); if (s.kind === 'turn') { acc += b; const [x, y] = T(s.a, sc); acc += `M${f(x)} ${f(y)}m${f(u * 2)} 0a${f(u * 2)} ${f(u * 2)} 0 1 1 ${f(-u * 2)} ${f(-u * 2)}a${f(u)} ${f(u)} 0 1 1 ${f(u)} ${f(u)}`; } else d += b; });
+    sk.dets.forEach((t, i) => { d += bundle(T(t.a, sc), T(t.b, sc), 2, i + 99); });
+    return `<path d="${d}" fill="none" stroke="${pal.ink}" stroke-width="${f(u * .32)}" stroke-opacity=".8" stroke-linecap="round"/><path d="${acc}" fill="none" stroke="${pal.accent}" stroke-width="${f(u * .4)}" stroke-linecap="round"/>`;
+  },
+  ink(sk, sc, u, pal) {
+    let o = '';
+    sk.segs.forEach(s => { const [a, b] = [T(s.a, sc), T(s.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pal.ink}" stroke-width="${f(u * (1 + s.used / 16))}" stroke-opacity=".5" stroke-linecap="round"/>`; });
+    sk.dets.forEach(d => { const [a, b] = [T(d.a, sc), T(d.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pal.ink}" stroke-width="${f(u * .6)}" stroke-opacity=".55" stroke-linecap="round"/>`; if (d.end === 'parked') o += `<circle cx="${f(b[0])}" cy="${f(b[1])}" r="${f(u * 1.2)}" fill="${pal.ink}" opacity=".6"/>`; });
+    sk.nodes.forEach(n => { const [x, y] = T(n.p, sc), r = u * (1.5 + Math.sqrt(n.used) * .45); o += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${pal.ink}" opacity=".18"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * .55)}" fill="${pal.ink}" opacity=".3"/>`; if (n.kind === 'turn') o += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * .3)}" fill="${pal.accent}" opacity=".9"/>`; });
+    return `<g filter="url(#INKF)">${o}</g>`;
+  },
+  myc(sk, sc, u, pal) {
+    let d = '', hair = '', caps = '';
+    const wob = (A, B, seed) => { const n = Math.max(2, Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / (u * 3))); let s = `M${f(A[0])} ${f(A[1])}`; for (let i = 1; i <= n; i++) { const t = i / n, j = i < n ? (hash(seed, i) - .5) * u * 1.6 : 0, dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, x = A[0] + dx * t - dy / l * j, y = A[1] + dy * t + dx / l * j; s += `L${f(x)} ${f(y)}`; if (i < n && i % 2) { const side = i % 4 === 1 ? 1 : -1; hair += `M${f(x)} ${f(y)}l${f((-dy / l * side + dx / l * .5) * u * 2.2)} ${f((dx / l * side + dy / l * .5) * u * 2.2)}`; } } return s; };
+    sk.segs.forEach(s => { const A = T(s.a, sc), B = T(s.b, sc); d += wob(A, B, s.idx); if (s.kind === 'turn') caps += `<path d="M${f(A[0] - u * 2.6)} ${f(A[1])}a${f(u * 2.6)} ${f(u * 2)} 0 0 1 ${f(u * 5.2)} 0Z" fill="${pal.accent}"/><line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(A[0])}" y2="${f(A[1] + u * 2)}" stroke="${pal.accent}" stroke-width="${f(u * .7)}"/>`; });
+    sk.dets.forEach((t, i) => { const B = T(t.b, sc); d += wob(T(t.a, sc), B, 500 + i); if (t.end === 'parked') caps += `<circle cx="${f(B[0])}" cy="${f(B[1])}" r="${f(u * .9)}" fill="${pal.ink}"/>`; });
+    return `<path d="${d}" fill="none" stroke="${pal.ink}" stroke-width="${f(u * .55)}" stroke-linejoin="round"/><path d="${hair}" fill="none" stroke="${pal.ink}" stroke-width="${f(u * .28)}" stroke-opacity=".6"/>${caps}`;
+  },
+  star(sk, sc, u, pal) {
+    let l = '', acc = '', st = '', glow = '', dust = '';
+    sk.segs.forEach(s => { const [a, b] = [T(s.a, sc), T(s.b, sc)]; (s.kind === 'turn' ? (v => acc += v) : (v => l += v))(`M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`); });
+    sk.nodes.forEach(n => { const [x, y] = T(n.p, sc), r = u * (.7 + Math.sqrt(n.used) * .24); st += dot(x, y, r); glow += dot(x, y, r * 2.6); });
+    sk.dets.forEach(d => { const [x, y] = T(d.b, sc); dust += dot(x, y, u * (d.end === 'parked' ? .9 : .5)); });
+    return `<path d="${glow}" fill="${pal.ink}" opacity=".13"/><path d="${l}" stroke="${pal.ink}" stroke-width="${f(u * .35)}" stroke-opacity=".5" fill="none"/><path d="${acc}" stroke="${pal.accent}" stroke-width="${f(u * .5)}" fill="none"/><path d="${dust}" fill="${pal.ink}" opacity=".7"/><path d="${st}" fill="${pal.ink}"/>`;
+  },
+  river(sk, sc, u, pal) {
+    let o = '', loops = '', dry = '';
+    sk.segs.forEach(s => { const A = T(s.a, sc), B = T(s.b, sc), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, w0 = u * (.8 + s.used / 14), w1 = w0 * .45;
+      o += `<path d="M${f(A[0] + nx * w0)} ${f(A[1] + ny * w0)}L${f(B[0] + nx * w1)} ${f(B[1] + ny * w1)}L${f(B[0] - nx * w1)} ${f(B[1] - ny * w1)}L${f(A[0] - nx * w0)} ${f(A[1] - ny * w0)}Z" fill="${s.kind === 'turn' ? pal.accent : pal.ink}" opacity="${s.kind === 'turn' ? .95 : .8}"/>`; });
+    sk.dets.forEach(d => { const A = T(d.a, sc), B = T(d.b, sc); if (d.end === 'parked') dry += `M${f(A[0])} ${f(A[1])}L${f(B[0])} ${f(B[1])}`; else { const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2; loops += `M${f(A[0])} ${f(A[1])}Q${f(B[0])} ${f(B[1])} ${f(mx + (B[1] - A[1]) * .3)} ${f(my - (B[0] - A[0]) * .3)}`; } });
+    return o + `<path d="${loops}" fill="none" stroke="${pal.ink}" stroke-width="${f(u * .45)}" stroke-opacity=".7"/><path d="${dry}" fill="none" stroke="${pal.ink}" stroke-width="${f(u * .4)}" stroke-dasharray="${f(u)} ${f(u)}" stroke-opacity=".6"/>`;
+  },
+  twig(sk, sc, u, pal) {
+    let o = '', lv = '', bud = '';
+    sk.segs.forEach(s => { const [a, b] = [T(s.a, sc), T(s.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${s.kind === 'turn' ? pal.accent : pal.ink}" stroke-width="${f(u * (.5 + s.used / 45))}" stroke-linecap="round"/>`; });
+    sk.dets.forEach(d => { const [a, b] = [T(d.a, sc), T(d.b, sc)]; o += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pal.ink}" stroke-width="${f(u * .4)}"/>`; lv += leafP(b[0], b[1], b[0] + (b[0] - a[0]) * .5, b[1] + (b[1] - a[1]) * .5, u * 1.1); });
+    sk.nodes.forEach(n => { const [x, y] = T(n.p, sc); bud += dot(x, y, u * (.7 + Math.sqrt(n.used) * .12)); });
+    return o + `<path d="${lv}" fill="${pal.accent}" opacity=".85"/><path d="${bud}" fill="${pal.ink}"/>`;
+  },
+};
+const brushOf = (D, b) => b === 'auto' ? D.q.auto : b;
+
+// 一枚纹章的 defs：#{id} 是半径 50 的整枚纹章（中心在 0,0）；fit = 放大铺满，否则按统一比例（每分钟同样长）
+function emblemDefs(id, D, brush, k, pal, fit) {
+  const sk = skeleton(D, k), R = 46, sc = fit ? R / Math.max(sk.maxR, 1) : R / Math.max(sk.maxR, 150), u = R / 40;
+  const wedge = BRUSH[brushOf(D, brush)](sk, sc, u, pal);
+  const filt = `<filter id="INKF" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.5" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation=".45"/></filter>`;
+  if (k === 1) return `${filt}<g id="${id}">${wedge}</g>`;
+  // 一片骨架 + 镜像，旋转 k 份，像雪花
+  let body = "";
+  for (let j = 0; j < k; j++) body += `<use href="#${id}w" transform="rotate(${f(360 * j / k)})"/><use href="#${id}w" transform="rotate(${f(360 * j / k)}) scale(-1 1)"/>`;
+  return `${filt}<g id="${id}w">${wedge}</g><g id="${id}">${body}</g>`;
+}
+
+// ---------- 状态 ----------
+const REAL_DAYS = daysOf(REAL, today - d0 + 1);
+const dateOf = day => { const t = new Date((d0 + day) * DAY); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; };
+const CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+const cnDay = n => n <= 10 ? CN[n] : n < 20 ? '十' + CN[n - 10] : CN[Math.floor(n / 10)] + '十' + (n % 10 ? CN[n % 10] : '');
+const st = { pick: REAL_DAYS.length - 3, brush: 'auto', k: 6, layout: 'brick', pal: 'ink', title: null };
+let uid = 0;
+
+// ---------- 图鉴 ----------
+function renderTop() {
+  document.getElementById('brushes').innerHTML = Object.entries(BRUSH_NAME).map(([k, n]) => `<span class="chip${k === st.brush ? ' on' : ''}" data-b="${k}">${n}</span>`).join('');
+  document.getElementById('syms').innerHTML = [[1, '原样'], [3, '3 份'], [4, '4 份'], [6, '6 份'], [8, '8 份']].map(([k, n]) => `<span class="chip${k === st.k ? ' on' : ''}" data-k="${k}">${n}</span>`).join('');
+  const pal = PAL[st.pal];
+  document.getElementById('days').innerHTML = REAL_DAYS.map((D, i) => {
+    const dt = dateOf(D.day), id = 'e' + (uid++);
+    return `<div class="day${i === st.pick ? ' on' : ''}" data-i="${i}"><svg width="92" height="92" viewBox="-50 -50 100 100"><rect x="-50" y="-50" width="100" height="100" fill="${pal.bg}"/><defs>${emblemDefs(id, D, st.brush, st.k, pal, false)}</defs><use href="#${id}"/></svg>${dt.m}/${dt.d} · ${BRUSH_NAME[brushOf(D, st.brush)]}<br><span style="color:#8a8170">${D.q.n} 件 · ${fmtH(D.q.m)}</span></div>`;
+  }).join('');
+  renderRead();
+}
+function renderRead() {
+  const D = REAL_DAYS[st.pick], q = D.q, dt = dateOf(D.day), pal = PAL[st.pal], id1 = 'e' + (uid++), id2 = 'e' + (uid++);
+  const inDay = new Set(D.its.map(i => i.idx)), rays = D.its.filter(it => !inDay.has(it.parent)).length;
+  const longest = Math.max(...D.its.map(i => i.used));
+  document.getElementById('read').innerHTML = `
+    <svg width="190" height="190" viewBox="-50 -50 100 100" style="border-radius:10px"><rect x="-50" y="-50" width="100" height="100" fill="${pal.bg}"/><defs>${emblemDefs(id1, D, 'line', 1, pal, true)}</defs><use href="#${id1}"/></svg>
+    <svg width="190" height="190" viewBox="-50 -50 100 100" style="border-radius:10px"><rect x="-50" y="-50" width="100" height="100" fill="${pal.bg}"/><defs>${emblemDefs(id2, D, st.brush, st.k, pal, true)}</defs><use href="#${id2}"/></svg>
+    <div class="txt"><b>${dt.m}/${dt.d} 怎么读</b><br>
+      左边是这一天的原样骨架（线描、不对称），右边是加上对称和笔法后的纹章。<br>
+      · ${q.n} 件事，${rays} 条从中心出发的射线：${rays === q.n ? '每件事都是新开的话题' : `其中 ${q.n - rays} 件是接着上一件做的，所以顺着射线往外长`}；<br>
+      · 最长的一段 ${longest} 分钟，全天 ${fmtH(q.m)}；<br>
+      · ${q.d} 次岔路 = ${q.d} 根 60° 侧枝${q.t ? `；${q.t} 次岔路转成主路 = 折出去的新射线（${BRUSH_NAME[brushOf(D, st.brush)]}里用强调色画）` : '；这天没有改道'}。<br>
+      · 自动笔法：${BRUSH_NAME[q.auto]}（${{ flow: '平均每件 45 分钟以上，一直深潜', myc: '岔路多', star: '零碎的一天', river: '有改道', ink: '其余' }[q.auto]}）。</div>`;
+}
+
+// ---------- 海报 ----------
+let clipN = 0;
+const use = (id, x, y, s, rot = 0) => `<use href="#${id}" transform="translate(${f(x)} ${f(y)})${rot ? ` rotate(${f(rot)})` : ''} scale(${f(s / 100)})"/>`;
+const disc = (x, y, s, pal) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * .5)}" fill="${pal.paper}" stroke="${pal.ink}" stroke-width="${f(s * .012)}"/>`;
+const LAYOUTS = {
+  brick: { name: '错位铺满', draw(id, D, pal) {
+    const cid = 'pc' + (clipN++), cols = Math.max(4, Math.min(7, 3 + D.q.n)), s = 520 / cols; let o = '';
+    for (let r = -1; r <= cols * 1.35 + 1; r++) for (let c = -1; c <= cols; c++) { const x = 40 + (c + (r % 2 ? .5 : 0)) * s + s / 2, y = 40 + r * s * .8 + s / 2; o += disc(x, y, s * 1.02, pal) + use(id, x, y, s); }
+    return `<clipPath id="${cid}"><rect x="40" y="40" width="520" height="520"/></clipPath><g clip-path="url(#${cid})">${o}</g><rect x="40" y="40" width="520" height="520" fill="none" stroke="${pal.ink}" stroke-width="2"/>`;
+  } },
+  scale: { name: '鳞片叠铺', full: true, draw(id, D, pal) {
+    let o = ''; const base = 120;
+    for (let r = 0; r < 22; r++) for (let c = -1; c < 7; c++) { const s = base * (.8 + .4 * hash(r * 13 + c, D.day)), x = c * base * .9 + (r % 2 ? base * .45 : 0) + base / 2, y = r * base * .38; o += disc(x, y, s, pal) + use(id, x, y, s * .94, hash(r, c) * 60); }
+    return o;
+  } },
+  rotate: { name: '旋转', draw(id, D, pal) {
+    const cid = 'pc' + (clipN++), k = 6 + 2 * (D.q.n % 3);
+    let o = '';
+    [[300, k * 3, 48], [228, k * 2, 66], [146, k, 96]].forEach(([r, n, s], ri) => { for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n + ri * .2; o += use(id, 300 + Math.cos(a) * r, 300 + Math.sin(a) * r, s, a * 57.3 + 90); } });
+    o += use(id, 300, 300, 190);
+    return `<clipPath id="${cid}"><rect x="40" y="40" width="520" height="520"/></clipPath><g clip-path="url(#${cid})">${o}</g><rect x="40" y="40" width="520" height="520" fill="none" stroke="${pal.ink}" stroke-width="2"/>`;
+  } },
+  fractal: { name: '分形', draw(id, D, pal) {
+    let o = '';
+    const split = (x, y, w, dep) => {
+      if (dep < 4 && hash(x * 3 + y * 7 + dep, D.day) < [1, .75, .5 + D.q.n * .03, .3][dep]) { const h = w / 2; split(x, y, h, dep + 1); split(x + h, y, h, dep + 1); split(x, y + h, h, dep + 1); split(x + h, y + h, h, dep + 1); return; }
+      o += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(w)}" fill="${pal.bg}" stroke="${pal.ink}" stroke-width="1.2"/>` + use(id, x + w / 2, y + w / 2, w * .98, (dep % 2) * 30);
+    };
+    split(40, 40, 520, 0);
+    return o;
+  } },
+};
+function poster() {
+  const D = REAL_DAYS[st.pick], q = D.q, pal = PAL[st.pal], L = LAYOUTS[st.layout], dt = dateOf(D.day), id = 'p' + (uid++);
+  const title = st.title ?? `${CN[dt.m]}月${cnDay(dt.d)}日`;
+  const stat = `${q.n} 件事 · ${fmtH(q.m)} · 岔路 ${q.d} 次 · 改道 ${q.t} 次`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 600 800">
+    <defs>${emblemDefs(id, D, st.brush, st.k, pal, true)}</defs>
+    <rect width="600" height="800" fill="${pal.bg}"/>${L.draw(id, D, pal)}${L.full ? `<rect x="0" y="600" width="600" height="200" fill="${pal.bg}" opacity=".95"/>` : ''}
+    <text x="300" y="668" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="46" font-weight="700" fill="${pal.text}">${esc(title)}</text>
+    <text x="300" y="712" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="19" fill="${pal.sub}">${stat}</text>
+    <text x="300" y="764" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="17" fill="${pal.sub}">${dt.y}.${dt.m}.${dt.d}  ·  ${BRUSH_NAME[brushOf(D, st.brush)]}  ·  一事一毕</text>
+  </svg>`;
+}
+function renderMaker() {
+  document.getElementById('layouts').innerHTML = Object.entries(LAYOUTS).map(([k, l]) => `<span class="chip${k === st.layout ? ' on' : ''}" data-l="${k}">${l.name}</span>`).join('');
+  document.getElementById('palettes').innerHTML = Object.entries(PAL).map(([k, p]) => `<span class="chip${k === st.pal ? ' on' : ''}" data-p="${k}">${p.name}</span>`).join('');
+  const dt = dateOf(REAL_DAYS[st.pick].day);
+  document.getElementById('title').value = st.title ?? `${CN[dt.m]}月${cnDay(dt.d)}日`;
+  document.getElementById('poster').innerHTML = poster();
+}
+
+// ---------- 纹章积木 ----------
+function wall(items, upto, pal) {
+  const DS = daysOf(items, upto), N = 35, cell = 8, occ = new Uint8Array(N * N);
+  const free = (x, y, w, h) => { if (x < 0 || y < 0 || x + w > N || y + h > N) return false; for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) if (occ[j * N + i]) return false; return true; };
+  const touches = (x, y, w, h) => { for (let i = x - 1; i <= x + w; i++) for (let j = y - 1; j <= y + h; j++) if (i >= 0 && j >= 0 && i < N && j < N && occ[j * N + i]) return true; return false; };
+  let defs = '', body = '', placed = 0;
+  DS.forEach(D => {
+    const area = Math.max(2, Math.min(30, Math.round(D.q.m / 12))), asp = .6 + hash(D.day, 21) * 1.1;
+    const w = Math.max(1, Math.round(Math.sqrt(area * asp))), h = Math.max(1, Math.round(area / w));
+    let best = null, bd = 1e9;
+    for (let x = 0; x <= N - w; x++) for (let y = 0; y <= N - h; y++) { const d = Math.hypot(x + w / 2 - N / 2, y + h / 2 - N / 2) + hash(D.day * 31 + x, y) * .8; if (d < bd && free(x, y, w, h) && (!placed || touches(x, y, w, h))) { bd = d; best = [x, y]; } }
+    if (!best) return;
+    const [x, y] = best; for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) occ[j * N + i] = 1; placed++;
+    const X = x * cell + 1.2, Y = y * cell + 1.2, W = w * cell - 2.4, H = h * cell - 2.4, cid = 'wc' + (clipN++), eid = 'w' + (uid++), u = Math.min(W, H) < 14 ? Math.min(W, H) : 13 + hash(D.day, 9) * 5;
+    defs += emblemDefs(eid, D, st.brush, st.k, pal, true) + `<clipPath id="${cid}"><rect x="${f(X)}" y="${f(Y)}" width="${f(W)}" height="${f(H)}" rx="3"/></clipPath>`;
+    let fillU = '';
+    for (let r = 0; r * u * .85 < H + u; r++) for (let c = -1; c * u < W + u; c++) fillU += use(eid, X + c * u + (r % 2 ? u / 2 : 0) + u / 2, Y + r * u * .85 + u / 2, u * 1.05);
+    body += `<g clip-path="url(#${cid})"><rect x="${f(X)}" y="${f(Y)}" width="${f(W)}" height="${f(H)}" fill="${pal.paper}"/>${fillU}</g><rect x="${f(X)}" y="${f(Y)}" width="${f(W)}" height="${f(H)}" rx="3" fill="none" stroke="${pal.ink}" stroke-width=".9"/>`;
+  });
+  return `<svg width="280" height="280" viewBox="0 0 280 280"><rect width="280" height="280" fill="${pal.bg}"/><defs>${defs}</defs>${body}</svg>`;
+}
+function renderWalls() {
+  const pal = PAL[st.pal];
+  const W = [[SIM_A, 14, '甲 · 第 2 周', '模拟'], [SIM_A, 60, '甲 · 第 2 个月', '模拟'], [SIM_B, 60, '乙 · 第 2 个月', '模拟'], [REAL, today - d0 + 1, '你的真实记录', '10/26 至今']];
+  document.getElementById('walls').innerHTML = W.map(([items, upto, name, tag]) => {
+    const DS = daysOf(items, upto), m = sum(DS.map(D => D.q.m)), turns = sum(DS.map(D => D.q.t));
+    return `<div class="wall">${wall(items, upto, pal)}<div class="cap">${name}<span class="tag">${tag}</span><span>${DS.length} 天 · ${fmtH(m)} · 改道 ${turns} 次</span></div></div>`;
+  }).join('');
+}
+
+// ---------- 交互 ----------
+const all = () => { renderTop(); renderMaker(); renderWalls(); };
+document.getElementById('brushes').addEventListener('click', e => { const c = e.target.closest('[data-b]'); if (c) { st.brush = c.dataset.b; all(); } });
+document.getElementById('syms').addEventListener('click', e => { const c = e.target.closest('[data-k]'); if (c) { st.k = +c.dataset.k; all(); } });
+document.getElementById('days').addEventListener('click', e => { const d = e.target.closest('.day'); if (!d) return; st.pick = +d.dataset.i; st.title = null; renderTop(); renderMaker(); });
+document.getElementById('layouts').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if (c) { st.layout = c.dataset.l; renderMaker(); } });
+document.getElementById('palettes').addEventListener('click', e => { const c = e.target.closest('[data-p]'); if (c) { st.pal = c.dataset.p; all(); } });
+document.getElementById('title').addEventListener('input', e => { st.title = e.target.value; document.getElementById('poster').innerHTML = poster(); });
+document.getElementById('dl').addEventListener('click', () => {
+  const svgText = document.querySelector('#poster svg').outerHTML.replace('width="360" height="480"', 'width="1200" height="1600"');
+  const img = new Image();
+  img.onload = () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; c.getContext('2d').drawImage(img, 0, 0); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '一事一毕-纹章海报.png'; a.click(); }); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+});
+all();
+</script>
+</body>
+</html>

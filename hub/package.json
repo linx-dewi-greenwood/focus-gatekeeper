@@ -1,13 +1,13 @@
 {
   "name": "focus-hub",
   "productName": "一事一毕中控",
-  "version": "0.2.0",
+  "version": "0.4.1",
   "description": "一事一毕 · 中控：检测前台应用切换，统筹浏览器扩展等适配器",
   "private": true,
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/core.test.js && node test/launcher.test.js",
+    "test": "node test/core.test.js && node test/launcher.test.js && node test/record.test.js && node test/browsers.test.js && node test/observe.test.js && node test/theme.test.js && node test/opening.test.js && node test/levels.test.js",
     "dist": "electron-builder --win zip && node build/make-setup.js"
   },
   "dependencies": {
@@ -29,6 +29,10 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "files": [
       "src/**",
       "ui/**",

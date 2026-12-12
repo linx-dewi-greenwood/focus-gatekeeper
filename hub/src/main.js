@@ -2,10 +2,11 @@
 // 窗口：控制面板（开始一件事、看状态）、置顶卡片窗口（提问/岔路/回程）、倒计时角标；系统托盘图标。
 const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, globalShortcut, nativeImage, net, shell } = require('electron');
-const { createCore } = require('./core');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, globalShortcut, nativeImage, net, shell, clipboard, ClipboardItem, dialog } = require('electron');
+const { createCore, PORT, appLabel } = require('./core');
 const { startWatcher } = require('./watcher');
-const { registerNativeHost } = require('./native-host');
+const { registerNativeHost, addHostRoot, readExtraRoots } = require('./native-host');
+const { detectBrowsers, peerProcess } = require('./browsers');
 const { IGNORED_APPS } = require('../../extension/engine.js');
 
 // --background：由浏览器扩展自动拉起时带上，启动后不弹出控制面板
@@ -57,8 +58,13 @@ function makeWindow(file, opts) {
 }
 
 function createWindows() {
-  panelWin = makeWindow('panel.html', { width: 380, height: 680, minWidth: 340, title: '一事一毕 · 中控', autoHideMenuBar: true, backgroundColor: '#fbfaf6' });
+  panelWin = makeWindow('panel.html', { width: 416, height: 420, minWidth: 380, minHeight: 240, title: '一事一毕 · 中控', autoHideMenuBar: true, backgroundColor: '#f1e6cf',
+    frame: false, resizable: true, thickFrame: true }); // 无边框：不要 Windows 的标题栏，顶栏和窗口按钮由面板自己画（见 popup.js）
   panelWin.on('close', e => { if (!quitting) { e.preventDefault(); panelWin.hide(); } });
+  // 告诉面板窗口什么时候真的出现 / 藏起（今日开场按“窗口第一次出现”算，开机自启在后台加载页面不算）
+  panelWin.on('show', () => panelWin.webContents.send('hub:shown'));
+  panelWin.on('hide', () => panelWin.webContents.send('hub:hidden'));
+  panelWin.webContents.on('did-finish-load', () => { if (panelWin.isVisible()) panelWin.webContents.send('hub:shown'); });
 
   cardWin = makeWindow('card.html', {
     frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
@@ -154,17 +160,41 @@ function showPanel() {
 /* ---------- 网页 → 主进程 ---------- */
 ipcMain.handle('hub:msg', (_e, msg) => core.handleUi(msg));
 ipcMain.on('hub:hidePanel', () => panelWin?.hide());
+// 无边框面板自己画的窗口按钮：最小化 / 最大化·还原（关闭仍走 hub:hidePanel，和原来点 × 一样只是藏到托盘）
+// 渐进组件视图（fit）：窗口正好包住组件，组件多了就变大、少了就变小；回顾 / 画板视图（board）：至少 1000×820
+let panelMode = null;
+const FocusOpening = require('../../extension/opening.js');
+let lastPushed;  // 上一次推给窗口的状态（判断“刚开始了一件事”）
+ipcMain.on('hub:panelSize', (_e, info) => {
+  if (!panelWin || panelWin.isMaximized() || !info) return;
+  const wa = workArea(), [w, h] = panelWin.getSize();
+  if (info.mode === 'fit') {
+    const nw = Math.max(380, Math.min(Math.ceil(Number(info.w) || 0), wa.width - 20));
+    const nh = Math.max(240, Math.min(Math.ceil(Number(info.h) || 0), wa.height - 20));
+    if (nw !== w || nh !== h) panelWin.setSize(nw, nh);
+  } else if (panelMode !== 'board') {
+    panelWin.setSize(Math.max(w, Math.min(1000, wa.width - 40)), Math.max(h, Math.min(820, wa.height - 40)));
+  }
+  const b = panelWin.getBounds(); // 变大后别超出屏幕
+  const x = Math.max(wa.x, Math.min(b.x, wa.x + wa.width - b.width)), y = Math.max(wa.y, Math.min(b.y, wa.y + wa.height - b.height));
+  if (x !== b.x || y !== b.y) panelWin.setPosition(x, y);
+  panelMode = info.mode === 'fit' ? 'fit' : 'board';
+});
+ipcMain.on('hub:winCtl', (_e, what) => {
+  if (!panelWin) return;
+  if (what === 'min') panelWin.minimize();
+  else if (what === 'max') { if (panelWin.isMaximized()) panelWin.unmaximize(); else panelWin.maximize(); }
+});
 ipcMain.on('hub:layout', (e, info) => {
   const wa = workArea();
   if (e.sender === cardWin.webContents && info.type === 'card') {
     if (!info.visible) { cardWin.hide(); log('卡片隐藏'); return; }
     // 窗口永远只和卡片一样大，绝不盖满屏幕：就算出问题，也只挡住卡片这一小块
     const w = Math.min(Math.round(info.w), wa.width - 16), h = Math.min(Math.round(info.h), wa.height - 16);
-    if (info.modal) { // 需要用户处理的卡片：屏幕中间，抢焦点
-      const b = { x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 3), width: w, height: h };
+    if (info.modal || info.center) { // 需要用户处理的卡片：屏幕中间，抢焦点；回程卡（center）也放中间，但不抢焦点
+      const b = { x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2), width: w, height: h }; // 当前屏幕（鼠标所在）的工作区正中
       cardWin.setBounds(b);
-      cardWin.show();
-      cardWin.focus();
+      if (info.modal) { cardWin.show(); cardWin.focus(); } else cardWin.showInactive();
       log('卡片显示（中间）', info.kind, b);
     } else {          // 提示类卡片：右下角，不抢焦点
       const b = { x: wa.x + wa.width - w - 8, y: wa.y + wa.height - h - 8, width: w, height: h }; // 角标已移到屏幕上方，不用再给它让位
@@ -178,17 +208,53 @@ ipcMain.on('hub:layout', (e, info) => {
     Object.assign(badge, { visible: true, w: Math.round(info.w), h: Math.round(info.h) });
     placeBadge();
     if (first) {
-      badgeWin.showInactive();
-      startBadgePolling();
-      badge.intro = true;
-      badge.peekUntil = Date.now() + 2200; // 刚开始一件事：出场，停 2 秒左右，再收进屏幕顶端
-      pollBadge();
+      const intro = () => {
+        if (!badge.visible || badgeWin.isDestroyed()) return;
+        badge.lastHwnd = null; // 新的一件事：上一件事最后待的窗口不算“同一个窗口”，切过去照样弹一下
+        badgeWin.showInactive();
+        startBadgePolling();
+        badge.intro = true;
+        badge.peekUntil = Date.now() + 2200; // 刚开始一件事：出场，停 2 秒左右，再收进屏幕顶端
+        pollBadge();
+      };
+      // 在中控窗口里点的“开始”：等窗口关机动画播完、藏起来，灵动岛再出来（最多等 1 秒）
+      // 开始了一件事：中控面板、卡片窗口都在播关机动画，等它们都藏好灵动岛再出来（最多等 1 秒）
+      const busy = () => [panelWin, cardWin].some(w => w && !w.isDestroyed() && w.isVisible() && !w.isMinimized());
+      if (busy()) {
+        const t0 = Date.now();
+        const wait = () => (!busy() || Date.now() - t0 > 1000) ? setTimeout(intro, 60) : setTimeout(wait, 50);
+        wait();
+      } else intro();
     }
   } else if (e.sender === badgeWin.webContents && info.type === 'badgePeek') {
     badge.peekUntil = Math.max(badge.peekUntil, Date.now() + (Number(info.ms) || 5000));
     log('角标节点提示');
     pollBadge();
   }
+});
+
+/* ---------- 分享图片：复制到剪贴板 / 另存为 ---------- */
+ipcMain.handle('hub:share', async (e, { action, dataUrl, name } = {}) => {
+  const img = nativeImage.createFromDataURL(String(dataUrl || ''));
+  if (img.isEmpty()) return { ok: false, error: '图片是空的' };
+  if (action === 'copy') {
+    // Electron 44 起剪贴板改成了和网页一样的异步接口（write + ClipboardItem），旧版还是 writeImage
+    if (typeof clipboard.writeImage === 'function') clipboard.writeImage(img);
+    else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([img.toPNG()], { type: 'image/png' }) })]);
+    log('分享图已复制到剪贴板');
+    return { ok: true, how: 'copied' };
+  }
+  const parent = BrowserWindow.fromWebContents(e.sender);
+  const safe = String(name || '一事一毕.png').replace(/[\\/:*?"<>|]/g, '-');
+  const r = await dialog.showSaveDialog(parent, {
+    title: '保存分享图片', defaultPath: path.join(app.getPath('pictures'), safe),
+    filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+  });
+  if (r.canceled || !r.filePath) return { ok: true, how: 'canceled' };
+  fs.writeFileSync(r.filePath, img.toPNG());
+  log('分享图已保存');
+  shell.showItemInFolder(r.filePath);
+  return { ok: true, how: 'saved' };
 });
 
 /* ---------- 首次使用：引导安装浏览器扩展 ---------- */
@@ -203,23 +269,46 @@ function showSetup() {
   setupWin.once('ready-to-show', () => setupWin.show());
   setupWin.on('closed', () => { setupWin = null; });
 }
-function openBrowserExtPage(which) {
+function openBrowserExtPage(which, exe, url) {
   const { spawn } = require('child_process');
-  const [exe, url] = which === 'chrome' ? ['chrome', 'chrome://extensions/'] : ['msedge', 'edge://extensions/'];
-  // start 能通过“App Paths”找到 msedge / chrome，不需要知道它们装在哪
-  const p = spawn('cmd.exe', ['/d', '/c', `start "" ${exe} ${url}`], { windowsHide: true, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' });
-  p.on('error', e => log('打开浏览器扩展页失败', which, e.message));
+  let p;
+  if (exe) {
+    // 首次设置里检测到的浏览器：直接用它的程序路径打开扩展页（任何 Chromium 系浏览器都行）
+    if (!fs.existsSync(exe) || !/\.exe$/i.test(exe)) return false;
+    p = spawn(exe, [/^(chrome|edge):\/\/extensions\/$/.test(url) ? url : 'chrome://extensions/'], { detached: true, stdio: 'ignore' });
+  } else {
+    const [name, page] = which === 'chrome' ? ['chrome', 'chrome://extensions/'] : ['msedge', 'edge://extensions/'];
+    // start 能通过“App Paths”找到 msedge / chrome，不需要知道它们装在哪
+    p = spawn('cmd.exe', ['/d', '/c', `start "" ${name} ${page}`], { windowsHide: true, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' });
+  }
+  p.on('error', e => log('打开浏览器扩展页失败', which || exe, e.message));
   p.unref();
+  return true;
 }
-ipcMain.handle('hub:setup', (_e, cmd) => {
+let browserList = null; // 检测一次就够了，首次设置窗口每秒刷新状态时不用重复查
+ipcMain.handle('hub:setup', async (_e, cmd) => {
   if (cmd === 'status') {
     const browsers = core ? core.status().browsers : [];
     if (browsers.length) markSetupDone();
-    return { extDir: EXT_DIR, browsers };
+    return { extDir: EXT_DIR, browsers: browsers.map(appLabel) };
   }
   if (cmd === 'openFolder') return shell.openPath(EXT_DIR);
-  if (cmd === 'copyPath') { require('electron').clipboard.writeText(EXT_DIR); return true; }
+  if (cmd === 'copyPath') { await clipboard.writeText(EXT_DIR); return true; }
   if (cmd === 'edge' || cmd === 'chrome') { openBrowserExtPage(cmd); return true; }
+  if (cmd === 'browsers') {
+    browserList ||= detectBrowsers().catch(e => { log('检测浏览器失败', e.message); return []; });
+    return { list: await browserList, hostRoots: readExtraRoots(app.getPath('userData')) };
+  }
+  if (cmd?.type === 'openExt') {
+    // 只打开检测列表里的程序，不接受页面随便传来的路径
+    const b = (await (browserList || [])).find(x => x.exe === cmd.exe);
+    return b ? openBrowserExtPage(null, b.exe, b.extPage) : false;
+  }
+  if (cmd?.type === 'hostRoot') {
+    const r = await addHostRoot({ dataDir: app.getPath('userData'), root: cmd.root });
+    log('手动登记浏览器自动启动位置', r.ok ? r.root : r.error);
+    return r;
+  }
   if (cmd === 'close') { setupWin?.close(); return true; }
   return null;
 });
@@ -238,7 +327,7 @@ function refreshTray(s) {
     { label: '安装浏览器扩展…', click: showSetup },
     { label: '打开日志', click: () => shell.openPath(logFile) },
     { type: 'separator' },
-    { label: `浏览器扩展：${core.status().browsers.length ? '已连接 ' + core.status().browsers.join('、') : '未连接'}`, enabled: false },
+    { label: `浏览器扩展：${core.status().browsers.length ? '已连接 ' + core.status().browsers.map(appLabel).join('、') : '未连接'}`, enabled: false },
     { label: `前台窗口检测：${watcher?.supported ? '运行中' : '不支持此系统'}`, enabled: false },
     {
       label: '开机自动启动', type: 'checkbox', checked: login,
@@ -268,11 +357,19 @@ app.whenReady().then(() => {
   core = createCore({
     statePath: path.join(app.getPath('userData'), 'state.json'),
     log,
+    identifyPeer: remotePort => peerProcess(remotePort, PORT),
     activate: async place => { const ok = await watcher.activate(place); log('切回窗口', place?.app, place?.hwnd, ok ? '成功' : '失败'); return ok; },
     minimize: async place => { const ok = await watcher.minimize(place); log('最小化窗口', place?.app, place?.hwnd, ok ? '成功' : '失败'); return ok; },
     ui: {
+      // 网页里已经弹了卡片：中控的卡片窗口若还开着旧卡片，收起来
+      clearCard: () => { if (cardWin && !cardWin.isDestroyed() && cardWin.isVisible()) cardWin.webContents.send('hub:card', { kind: 'clear' }); },
+      // 灵动岛弹出一会儿（登记完岔路时用）；没在显示（比如 0 档）就什么都不做
+      peek: ms => { if (!badge.visible) return; badge.peekUntil = Math.max(badge.peekUntil, Date.now() + (ms || 4000)); pollBadge(); },
       showCard: card => { log('发出卡片', card.kind, `档位${card.level ?? ''}`); cardWin.webContents.send('hub:card', card); return true; },
       pushState: s => {
+        // 开始了一件事：安装向导这类辅助窗口直接收起（面板、卡片自己播关机动画后收起，灵动岛照常）
+        if (FocusOpening.focusStarted(lastPushed, s) && setupWin && !setupWin.isDestroyed() && setupWin.isVisible()) setupWin.hide();
+        lastPushed = s;
         for (const w of ownWindows()) w.webContents.send('hub:state', s);
         refreshTray(s);
       }

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 注意力的形状 · 抽象三案（原型）</title>
+<style>
+  /* 原型：只用于挑方案，不是正式代码。“甲”“乙”是两套模拟数据；最后一列是 stats.jsonl 的真实记录 */
+  body { margin: 0; background: #ebe8df; color: #1d2321; font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  header { padding: 32px 40px 0; max-width: 1240px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 8px 0 0; color: #6b6558; }
+  section { padding: 28px 40px 4px; max-width: 1320px; }
+  section h2 { margin: 0; font-size: 19px; }
+  section .lead { margin: 4px 0 0; color: #6b6558; max-width: 1060px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 13px; color: #6b6558; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+  .cell { width: 236px; }
+  .card { border-radius: 14px; overflow: hidden; background: #1d2321; }
+  .card svg { display: block; }
+  .cap { margin-top: 7px; }
+  .cap b { font-size: 14px; }
+  .cap > span { display: block; font-size: 12px; color: #6b6558; }
+  .tag { font-size: 11px; border: 1px solid #c9c3b4; border-radius: 999px; padding: 0 7px; color: #8a8170; margin-left: 6px; font-weight: 400; }
+  .sep { border-left: 1px dashed #c9c3b4; padding-left: 14px; }
+  .notes { padding: 22px 40px 48px; max-width: 1060px; color: #4d483f; }
+  .notes h3 { font-size: 16px; margin: 18px 0 4px; color: #1d2321; }
+  .notes li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>注意力的形状 · 抽象路线 · 三个方案</h1>
+  <p>不画“像什么”，让数据直接变成构成、笔触和墨色。数据和上一版“改道网络”完全一样：每件事知道自己从哪来（接着做 / 岔路顶替主线 / 捡回搁置的岔路），三种画法都把“改道”画成画面里的一个转折。</p>
+  <p>每行五格：模拟用户甲的第 2 天、第 2 周、第 2 个月，另一位模拟用户乙的第 2 个月，你的真实记录。甲常开新话题，乙常深挖、常改道。</p>
+</header>
+
+<section>
+  <h2>一 · 构成（康定斯基式）</h2>
+  <p class="lead">每件事是一个几何体：专注 45 分钟以上是圆，20–45 分钟是方块，更短的是细长条；大小跟着时长走，颜色跟着它属于哪条主线。接着做的事之间用细线连着；岔路转成主路时，一根粗黑斜线从原处插进来，新主线的第一个形状外面套一圈环，成为画面新的重心。处理完的岔路是斜穿过形状的细线。越早的形状越淡。</p>
+  <div class="legend"><span>圆 / 方 / 条 = 一件事（按时长）</span><span>颜色 = 哪条主线</span><span>粗黑斜线 + 环 = 岔路转成主路</span><span>细斜线 = 处理完的岔路</span><span>细线末端小黑点 = 还搁着的岔路</span></div>
+  <div class="row" id="comp"></div>
+</section>
+
+<section>
+  <h2>二 · 流场 / 风场</h2>
+  <p class="lead">每件事是一股看不见的力，力的方向是这条主线往前走的方向，力的大小是专注时长。画面上的细流线顺着所有力的合力流动：一直接着做，流线就顺成一股；岔路多的地方流向打颤；岔路转成主路的地方会卷出一个漩涡。专注越多，落下的流线越多，两个月后像一幅笔触画。最近一周的流线是绿色。静态渲染，没有动画。</p>
+  <div class="legend"><span>流线密度 = 专注时长</span><span>顺直的一股 = 一直接着做</span><span>打颤 = 岔路多</span><span>漩涡 = 岔路转成主路</span><span>绿色 = 最近一周</span></div>
+  <div class="row" id="flow"></div>
+</section>
+
+<section>
+  <h2>三 · 水墨晕染</h2>
+  <p class="lead">每件事在纸上滴一滴墨，专注越久晕得越开；接着做的事之间有一笔淡淡的墨痕。处理完的岔路是从墨团里渗出去的细丝，还搁着的岔路细丝末端留一个小墨点。岔路转成主路的地方，墨色重新聚浓，中间有一个深色的墨心。新墨深，旧墨慢慢变淡，但不会消失。</p>
+  <div class="legend"><span>墨团 = 一件事（越大越久）</span><span>淡墨痕 = 接着做</span><span>深墨心 = 岔路转成主路</span><span>细丝 = 岔路</span><span>墨色深浅 = 新旧</span></div>
+  <div class="row" id="ink"></div>
+</section>
+
+<div class="notes">
+  <h3>说明</h3>
+  <ul>
+    <li>真实记录只有 12/9 以后的新记录才带“从哪来”和岔路分钟数，所以最后一列现在还看不出改道；过几天再看会不一样。</li>
+    <li>三种画法的位置都只看过去的记录：新的事只会往画面里添东西，以前画好的部分不挪位。</li>
+    <li>流场的线条是按数据算出来的，同样的记录永远画出同一幅图，不是随机生成。</li>
+    <li>按设计原则：没有动画、不打分不排名。构成用了好几种颜色，正式版可以收成两三种；水墨和流场本来就是单色。</li>
+  </ul>
+</div>
+
+<script>
+const R = [["测试2","d",1793015776211,1793017280381,25,25,0,2,0],["测试3","d",1793018247430,1793018311020,1,1,0,0,0],["写项目定义.md","d",1793090092101,1793093097368,50,50,0,2,0],["rag助手","d",1793098329286,1793101332612,50,50,0,0,0],["一事一毕上github","d",1793103099277,1793106101705,50,50,0,4,0],["一个产品经理面试题模块","s",1793166752336,1793171281368,50,75,0,2,0],["理解精确率和召回率之间的权衡","d",1793171309677,1793172454143,25,19,0,0,0],["focus上github","d",1793174505794,1793176381027,25,31,1,0,0],["pdf转换","d",1793183799934,1793188635575,50,81,0,4,0],["写完报告","s",1793262758077,1793267295130,50,76,1,5,0],["写完需求拆解","d",1793267306909,1793268857659,25,26,0,1,0],["把选举模拟改完","d",1793274125169,1793276229580,50,35,0,1,0],["投递简历","d",1793276242160,1793279240744,50,50,0,5,0],["测试","d",1793350052285,1793350106320,50,1,1,1,0],["找资料","d",1793350129250,1793350182316,25,1,0,0,0],["把prompt搞定","d",1793783207068,1793787717418,50,75,1,4,0],["notion插件","d",1793941584958,1793942285081,25,12,1,0,0],["在obsidian里建信息看板","s",1796621750524,1796626316895,50,76,1,3,0],["在obsidian里正式建立tracker","d",1796626335183,1796628120904,50,30,0,0,0],["boss投递简历","d",1796628729593,1796629454555,25,12,0,0,0],["把今日完成事项计入tracker","d",1796629555076,1796631058044,25,25,0,0,0],["提交git","d",1796631505046,1796631710660,5,3,0,0,0],["备考指南","s",1796632666503,1796633284241,10,10,0,0,0],["登录飞书阅读指南","d",1796633284253,1796633595094,10,5,0,0,0],["阅读并制定计划","s",1796633612358,1796634609671,5,17,0,0,0],["了解今晚做什么","d",1796634609686,1796634924920,5,5,0,0,0],["准备hr面","s",1796634956479,1796638654652,60,62,0,3,0],["等待hr","d",1796638654664,1796639260260,10,10,0,1,0],["去小红书找个设计UI的网站","d",1796712204161,1796712701164,25,8,0,0,0],["确定网站风格","d",1796712714824,1796715615088,50,48,3,3,0],["测试一下新的UI动效","d",1796715733496,1796717983887,25,38,2,1,0],["找到绿色的灵感","d",1796719319378,1796721663571,50,39,0,0,0],["搞清楚选区双层模型","d",1796726788665,1796728523625,30,29,0,0,0],["投完今天的简历","d",1796789846852,1796793267030,50,57,1,1,0],["发布最新的一事一毕","d",1796793310812,1796794994292,50,28,1,1,0]];
+const DAY = 864e5, TZ = 8 * 36e5;
+const f = v => Math.round(v * 10) / 10;
+const sum = a => a.reduce((s, x) => s + x, 0);
+const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${f(2 * r)} 0a${r} ${r} 0 1 0 ${f(-2 * r)} 0`;
+const svg = (layers, label, extra = '') => `<svg width="236" height="236" viewBox="0 0 300 300" role="img" aria-label="${label}">${extra}${layers.map(([d, a]) => d ? `<path d="${d}" ${a}/>` : '').join('')}</svg>`;
+const fmtH = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} 小时${r ? ' ' + r + ' 分' : ''}` : `${r} 分钟`; };
+const INK = '#f4f1ea', AMBER = '#fde68a', WOOD = 'rgba(185,179,166,.55)';
+
+// ---------- 数据：每件事 {idx, day, start, used, parent, via, at, line, det:[{at, end}]} ----------
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function simulate(seed, P) {
+  const r = rng(seed), items = [], parked = [], lines = []; let gap = 0, pendingSwap = null;
+  for (let d = 0; d < 60; d++) {
+    if (d > 1) { if (gap > 0) { gap--; continue; } if (r() < .08) { gap = 1 + Math.floor(r() * 3); continue; } if (r() < .18) continue; }
+    const n = 1 + Math.floor(r() * 4); let m = 13 * 60 + Math.floor(r() * 150);
+    for (let i = 0; i < n; i++) {
+      const used = Math.max(5, Math.round((r() < .5 ? 25 : 50) * (.5 + r() * .9)));
+      let parent = null, via = null, at = 1, line;
+      if (pendingSwap) { parent = pendingSwap.idx; at = pendingSwap.at; via = 'swap'; pendingSwap = null; line = lines.push({}) - 1; }
+      else if (parked.length && r() < P.resume) { const p = parked.splice(Math.floor(r() * parked.length), 1)[0]; parent = p.idx; at = p.at; via = 'parked'; line = lines.push({}) - 1; }
+      else if (lines.length && r() > P.newRoot) { line = lines.length - 1 - Math.floor(r() * Math.min(3, lines.length)); parent = lines[line].last; via = 'cont'; }
+      else line = lines.push({}) - 1;
+      const it = { idx: items.length, day: d, start: m, used, parent, via, at, line, det: [] };
+      const k = r() < P.detRate ? 1 + Math.floor(r() * 3) : 0;
+      for (let j = 0; j < k; j++) {
+        const o = r(), a = (j + 1) / (k + 1), end = o < P.swap && !pendingSwap ? 'swap' : o < P.swap + P.park ? 'parked' : 'done';
+        if (end === 'swap') pendingSwap = { idx: it.idx, at: a };
+        if (end === 'parked') parked.push({ idx: it.idx, at: a });
+        it.det.push({ at: a, end });
+      }
+      lines[line].last = it.idx; items.push(it); m += used + 5 + Math.floor(r() * 30);
+    }
+  }
+  return items;
+}
+const SIM_A = simulate(7, { newRoot: .35, swap: .08, park: .15, resume: .25, detRate: .45 });
+const SIM_B = simulate(21, { newRoot: .12, swap: .16, park: .2, resume: .3, detRate: .7 });
+const dayNo = t => Math.floor((t + TZ) / DAY);
+const d0 = dayNo(R[0][2]), today = dayNo(Date.parse('2026-12-09T12:00:00+08:00'));
+const REAL = []; let realLines = 0;
+R.forEach((r, i) => {
+  const pr = R[i - 1], cont = pr && pr[1] === 's' && r[2] - pr[3] < 45 * 6e4;
+  REAL.push({ idx: i, day: dayNo(r[2]) - d0, start: ((r[2] + TZ) % DAY) / 6e4, used: r[5], parent: cont ? i - 1 : null, via: cont ? 'cont' : null, at: 1,
+    line: cont ? REAL[i - 1].line : realLines++, det: Array.from({ length: r[6] }, (_, j) => ({ at: (j + 1) / (r[6] + 1), end: 'done' })) });
+});
+const STAGES = [
+  { items: SIM_A, days: 2, name: '甲 · 第 2 天', tag: '模拟' },
+  { items: SIM_A, days: 14, name: '甲 · 第 2 周', tag: '模拟' },
+  { items: SIM_A, days: 60, name: '甲 · 第 2 个月', tag: '模拟' },
+  { items: SIM_B, days: 60, name: '乙 · 第 2 个月', tag: '模拟', sep: true },
+  { items: REAL, days: today - d0 + 1, name: '你的真实记录', tag: '10/26 至今' },
+];
+const visible = (items, days) => items.filter(i => i.day < days);
+const memo = new Map();
+const layout = (items, key, fn) => { const k = key + (items === SIM_A ? 'A' : items === SIM_B ? 'B' : 'R'); if (!memo.has(k)) memo.set(k, fn(items)); return memo.get(k); };
+const childVia = vis => { const s = new Set(); vis.forEach(i => { if (i.via === 'swap' || i.via === 'parked') s.add(i.parent + ':' + i.at); }); return s; };
+
+// ---------- 共用布局：图结构 → 位置（只依赖过去的记录） ----------
+function layGraph(items, S) {
+  let roots = 0; const P = [];
+  items.forEach(it => {
+    const h1 = hash(it.idx, 11), h2 = hash(it.idx, 12);
+    if (it.parent === null) { const k = roots++, r = 10 + 20 * S * Math.sqrt(k), th = k * 2.39996; P.push({ x: 150 + r * Math.cos(th), y: 150 + r * Math.sin(th), dir: th + (h1 - .5) * 1.2 }); return; }
+    const p = P[it.parent], dist = (7 + Math.sqrt(it.used)) * S;
+    let dir = p.dir + (it.via === 'cont' ? (h1 - .5) * .9 : (h1 < .5 ? -1 : 1) * (1 + h2 * .6));
+    let x = p.x + dist * Math.cos(dir), y = p.y + dist * Math.sin(dir);
+    if (Math.hypot(x - 150, y - 150) > 132) { dir = Math.atan2(150 - p.y, 150 - p.x) + (h2 - .5); x = p.x + dist * Math.cos(dir); y = p.y + dist * Math.sin(dir); }
+    P.push({ x, y, dir });
+  });
+  return P;
+}
+const wrap = (inner, label, bg) => `<svg width="236" height="236" viewBox="0 0 300 300" role="img" aria-label="${label}"><rect width="300" height="300" fill="${bg}"/>${inner}</svg>`;
+const isTurn = it => it.via === 'swap' || it.via === 'parked';
+
+// ---------- 一 · 构成 ----------
+const COL = ['#b5523b', '#2f5d8a', '#d9a441', '#3f7f6a', '#1d2321', '#8a5a8c'];
+function drawComp(items, days) {
+  const P = layout(items, 'comp', it => layGraph(it, 1.15)), vis = visible(items, days), kids = childVia(vis);
+  let lines = '', shapes = '', marks = '';
+  vis.forEach(it => {
+    const p = P[it.idx], age = days - 1 - it.day, op = age < 7 ? .9 : age < 30 ? .68 : .48, col = COL[it.line % COL.length];
+    const s = 3 + Math.sqrt(it.used) * 1.6, deg = p.dir * 180 / Math.PI;
+    if (it.parent !== null) {
+      const q = P[it.parent];
+      if (isTurn(it)) {
+        const dx = p.x - q.x, dy = p.y - q.y;
+        lines += `<line x1="${f(q.x - dx * .35)}" y1="${f(q.y - dy * .35)}" x2="${f(p.x + dx * .25)}" y2="${f(p.y + dy * .25)}" stroke="#1d2321" stroke-width="2.4" opacity="${op}"/>`;
+        marks += `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(s + 5)}" fill="none" stroke="${col}" stroke-width="1.3" opacity="${op}"/>`;
+      } else lines += `<line x1="${f(q.x)}" y1="${f(q.y)}" x2="${f(p.x)}" y2="${f(p.y)}" stroke="#1d2321" stroke-width=".6" opacity="${f(op * .55)}"/>`;
+    }
+    if (it.used >= 45) shapes += `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(s)}" fill="${col}" opacity="${op}"/>`;
+    else if (it.used >= 20) shapes += `<rect x="${f(p.x - s * .8)}" y="${f(p.y - s * .8)}" width="${f(s * 1.6)}" height="${f(s * 1.6)}" fill="${col}" opacity="${op}" transform="rotate(${f(deg)} ${f(p.x)} ${f(p.y)})"/>`;
+    else shapes += `<rect x="${f(p.x - s * 1.4)}" y="${f(p.y - 1.3)}" width="${f(s * 2.8)}" height="2.6" fill="${col}" opacity="${op}" transform="rotate(${f(deg)} ${f(p.x)} ${f(p.y)})"/>`;
+    it.det.forEach((d, j) => {
+      if (d.end === 'swap') return;
+      const a = p.dir + .8 + j * .7, L = s * 1.3 + 4, x1 = p.x - Math.cos(a) * L * .6, y1 = p.y - Math.sin(a) * L * .6, x2 = p.x + Math.cos(a) * L, y2 = p.y + Math.sin(a) * L;
+      marks += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#1d2321" stroke-width=".55" opacity="${f(op * .85)}"/>`;
+      if (d.end === 'parked' && !kids.has(it.idx + ':' + d.at)) marks += `<circle cx="${f(x2)}" cy="${f(y2)}" r="1.3" fill="#1d2321" opacity="${op}"/>`;
+    });
+  });
+  return wrap(lines + shapes + marks, '构成', '#efe9dc');
+}
+
+// ---------- 二 · 流场 ----------
+function drawFlow(items, days) {
+  const P = layout(items, 'flow', it => layGraph(it, 1.1)), vis = visible(items, days);
+  const src = vis.map(it => { const p = P[it.idx]; return { x: p.x, y: p.y, vx: Math.cos(p.dir), vy: Math.sin(p.dir), w: Math.sqrt(it.used), used: it.used, age: days - 1 - it.day, swirl: isTurn(it) ? (hash(it.idx, 7) < .5 ? -1 : 1) : 0, det: it.det.length, idx: it.idx }; });
+  const field = (x, y) => {
+    let vx = 0, vy = 0, G = 0;
+    for (const s of src) {
+      const dx = x - s.x, dy = y - s.y, d2 = dx * dx + dy * dy;
+      if (d2 > 3600) continue;
+      const g = s.w * Math.exp(-d2 / 648), d = Math.sqrt(d2);
+      let ux = s.vx, uy = s.vy;
+      if (s.det) { const a = Math.sin(d * .35 + s.idx) * s.det * .3, c = Math.cos(a), sn = Math.sin(a); [ux, uy] = [ux * c - uy * sn, ux * sn + uy * c]; }
+      vx += g * ux; vy += g * uy; G += g;
+      if (s.swirl) { const k = s.swirl * g * 1.8 / (d + 3) * 6; vx += -dy / (d + 1e-6) * k; vy += dx / (d + 1e-6) * k; }
+    }
+    return [vx, vy, G];
+  };
+  let old = '', fresh = '', n = 0;
+  for (const s of src) {
+    const seeds = Math.min(40, Math.round(s.used / 2.2));
+    for (let i = 0; i < seeds && n < 1500; i++, n++) {
+      const a = hash(s.idx * 50 + i, 1) * 2 * Math.PI, r = Math.sqrt(hash(s.idx * 50 + i, 2)) * 24;
+      let x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r, d = `M${f(x)} ${f(y)}`;
+      for (let k = 0; k < 16; k++) {
+        const [vx, vy, G] = field(x, y), m = Math.hypot(vx, vy);
+        if (m < 1e-3 || G < .08) break;
+        x += vx / m * 1.7; y += vy / m * 1.7; d += `L${f(x)} ${f(y)}`;
+      }
+      if (s.age < 7) fresh += d; else old += d;
+    }
+  }
+  return wrap(`<path d="${old}" stroke="rgba(244,241,234,.26)" stroke-width=".55" fill="none" stroke-linecap="round"/><path d="${fresh}" stroke="rgba(63,174,143,.6)" stroke-width=".6" fill="none" stroke-linecap="round"/>`, '流场', '#1d2321');
+}
+
+// ---------- 三 · 水墨 ----------
+let inkN = 0;
+function drawInk(items, days) {
+  const P = layout(items, 'ink', it => layGraph(it, 1.25)), vis = visible(items, days), kids = childVia(vis), id = 'ink' + (inkN++);
+  let wash = '', blots = '', hair = '';
+  vis.forEach(it => {
+    const p = P[it.idx], age = days - 1 - it.day, op = age < 7 ? 1 : age < 30 ? .7 : .48, R = 3 + Math.sqrt(it.used) * 1.9;
+    if (it.parent !== null) {
+      const q = P[it.parent], mx = (q.x + p.x) / 2 + (hash(it.idx, 5) - .5) * 10, my = (q.y + p.y) / 2 + (hash(it.idx, 6) - .5) * 10;
+      wash += `<path d="M${f(q.x)} ${f(q.y)}Q${f(mx)} ${f(my)} ${f(p.x)} ${f(p.y)}" stroke="#1d2321" stroke-width="${isTurn(it) ? 2.4 : 1.6}" opacity="${f((isTurn(it) ? .42 : .2) * op)}" fill="none" stroke-linecap="round"/>`;
+    }
+    blots += `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(R)}" fill="#1d2321" opacity="${f(.1 * op)}"/><circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(R * .68)}" fill="#1d2321" opacity="${f(.13 * op)}"/><circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(R * .38)}" fill="#1d2321" opacity="${f(.22 * op)}"/>`;
+    if (isTurn(it)) blots += `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(Math.max(2.2, R * .26))}" fill="#1d2321" opacity="${f(.75 * op)}"/>`;
+    it.det.forEach((d, j) => {
+      if (d.end === 'swap') return;
+      const a = p.dir + 1.2 + j * 1.9, L = R + 6 + j * 2, ex = p.x + Math.cos(a) * L, ey = p.y + Math.sin(a) * L, cx = p.x + Math.cos(a + .35) * L * .6, cy = p.y + Math.sin(a + .35) * L * .6;
+      hair += `<path d="M${f(p.x)} ${f(p.y)}Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}" stroke="#1d2321" stroke-width=".7" opacity="${f(.45 * op)}" fill="none"/>`;
+      if (d.end === 'parked' && !kids.has(it.idx + ':' + d.at)) hair += `<circle cx="${f(ex)}" cy="${f(ey)}" r="1.4" fill="#1d2321" opacity="${f(.6 * op)}"/>`;
+    });
+  });
+  const defs = `<defs><filter id="${id}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation=".7"/></filter></defs>`;
+  return wrap(`${defs}<g filter="url(#${id})">${wash}${blots}${hair}</g>`, '水墨晕染', '#f2ede2');
+}
+
+// ---------- 排版 ----------
+function fill(id, draw) {
+  document.getElementById(id).innerHTML = STAGES.map(st => {
+    const its = visible(st.items, st.days), m = sum(its.map(i => i.used));
+    const turns = its.filter(isTurn).length, lines = new Set(its.map(i => i.line)).size;
+    return `<div class="cell${st.sep ? ' sep' : ''}"><div class="card">${draw(st.items, st.days)}</div><div class="cap"><b>${st.name}<span class="tag">${st.tag}</span></b><span>${its.length} 件事 · ${fmtH(m)}</span><span>${lines} 条主线 · 改道 ${turns} 次</span></div></div>`;
+  }).join('');
+}
+fill('comp', drawComp); fill('flow', drawFlow); fill('ink', drawInk);
+</script>
+</body>
+</html>

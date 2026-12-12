@@ -8,11 +8,13 @@ const E = require('../../extension/engine.js');
 
 const PORT = 47321;
 const DEBOUNCE_MS = 700; // 窗口停留这么久才算一次切换（避免 Alt+Tab 一闪而过也提问）
-const RPC_METHODS = ['getState', 'touch', 'recordPrompt', 'decision', 'labelSwitch', 'forget', 'startFocus', 'focusAction', 'restore',
-  'discardSuspended', 'pause', 'registerDetour', 'endDetour', 'extendDetour', 'detourFormCard', 'offlineCard', 'listAction'];
+const RPC_METHODS = ['getState', 'touch', 'recordPrompt', 'decision', 'labelSwitch', 'forget', 'setSeason', 'setLayout', 'startFocus', 'focusAction', 'rest', 'restore',
+  'discardSuspended', 'pause', 'observe', 'registerDetour', 'endDetour', 'extendDetour', 'detourFormCard', 'offlineCard', 'listAction'];
 const APP_NAMES = {
   winword: 'Word', excel: 'Excel', powerpnt: 'PowerPoint', onenote: 'OneNote', outlook: 'Outlook', olk: 'Outlook',
   code: 'VS Code', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', brave: 'Brave',
+  vivaldi: 'Vivaldi', opera: 'Opera', '360chrome': '360 极速浏览器', '360chromex': '360 极速浏览器', '360se': '360 安全浏览器',
+  qqbrowser: 'QQ 浏览器', sogouexplorer: '搜狗浏览器', '2345explorer': '2345 浏览器', liebao: '猎豹浏览器', quark: '夸克',
   wechat: '微信', weixin: '微信', qq: 'QQ', dingtalk: '钉钉', feishu: '飞书', lark: '飞书',
   teams: 'Teams', 'ms-teams': 'Teams', slack: 'Slack', discord: 'Discord', telegram: 'Telegram', whatsapp: 'WhatsApp',
   notion: 'Notion', obsidian: 'Obsidian', zotero: 'Zotero', acrord32: 'Acrobat Reader', acrobat: 'Acrobat',
@@ -21,8 +23,9 @@ const APP_NAMES = {
 };
 const appLabel = app => APP_NAMES[app] || app;
 
-function createCore({ statePath, ui, activate, minimize = async () => false, port = PORT, log = console.log, engineOptions = {} }) {
+function createCore({ statePath, statsPath = null, ui, activate, minimize = async () => false, port = PORT, log = console.log, engineOptions = {}, identifyPeer = null }) {
   // ui:       { showCard(card) → bool, pushState(state) }  中控自己的窗口
+  // identifyPeer: (remotePort) → Promise<进程名|null>      查出连上来的扩展属于哪个浏览器进程（见 browsers.js）
   // activate: (place) → Promise<bool>                        把某个应用窗口切到前台
   // minimize: (place) → Promise<bool>                        把某个应用窗口最小化
   const timers = new Map();
@@ -47,7 +50,35 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
     fs.writeFileSync(tmp, JSON.stringify(s));
     fs.renameSync(tmp, statePath);
   }
+  /* ---------- 长期统计：每结束一件事追加一行（JSON Lines），和状态文件分开，不会越存越慢 ---------- */
+  statsPath = statsPath || path.join(path.dirname(statePath), 'stats.jsonl');
+  function appendStats(rec) {
+    try {
+      fs.mkdirSync(path.dirname(statsPath), { recursive: true });
+      fs.appendFileSync(statsPath, JSON.stringify(rec) + '\n');
+    } catch (e) { log('写统计记录失败', e); }
+  }
+  function readStats() {
+    let text = '';
+    try { text = fs.readFileSync(statsPath, 'utf8'); } catch { return []; }
+    const out = [], seen = new Set();
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      try { const r = JSON.parse(line); if (r && r.id && !seen.has(r.id)) { seen.add(r.id); out.push(r); } } catch {}
+    }
+    return out;
+  }
+  // 第一次用上统计功能：把状态里已有的最近 30 条记录导进来，统计页不至于一片空白
+  if (!fs.existsSync(statsPath)) {
+    const old = (readFile()?.history || []).slice().reverse().filter(h => h && h.focusId && h.endedAt);
+    try {
+      fs.mkdirSync(path.dirname(statsPath), { recursive: true });
+      fs.writeFileSync(statsPath, old.map(h => JSON.stringify(E.finishRecord(h)) + '\n').join(''));
+    } catch (e) { log('初始化统计文件失败', e); }
+  }
+
   const engine = E.createEngine({
+    onFinish: rec => appendStats(rec),
     load: async () => readFile(),
     save: async s => { writeFile(s); broadcast(s); },
     schedule: (name, when) => {
@@ -56,7 +87,7 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
     },
     clear: name => { clearTimeout(timers.get(name)); timers.delete(name); },
     show: (card, place) => show(card, place),
-    switchTo: place => switchTo(place)
+    switchTo: (place, opts) => switchTo(place, opts)
   }, engineOptions);
   function broadcast(s) {
     try { ui.pushState(s); } catch (e) { log('pushState', e); }
@@ -65,7 +96,9 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
 
   /* ---------- 位置 ---------- */
   const appPlace = w => (w ? { kind: 'app', app: w.app, label: appLabel(w.app), hwnd: w.hwnd, pid: w.pid } : null);
-  const isBrowser = w => !!w && E.BROWSER_APPS.includes(w.app);
+  // 除了内置名单，扩展连上来时查到的浏览器进程（360chrome、qqbrowser …）也算浏览器
+  const learnedBrowsers = new Set();
+  const isBrowser = w => !!w && (E.BROWSER_APPS.includes(w.app) || learnedBrowsers.has(w.app));
   // 找到某个浏览器（进程名，如 chrome / msedge）对应的扩展；只连了一个时就用那一个
   function extFor(browser) {
     const list = [...exts.values()];
@@ -90,21 +123,25 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
   }
 
   /* ---------- 卡片与切换 ---------- */
+  // 一张卡片只出现在一个地方：浏览器里画得了就画在网页里（同时收起中控的卡片窗口），否则用中控的卡片窗口（同时收起所有网页里的卡片）
+  let cardSeq = 0;
   async function show(card, place) {
     if (!card) return false;
+    card.cid = card.cid || `c${Date.now().toString(36)}${++cardSeq}`; // 卡片编号：同一张卡片重复送达时只画一次
     const e = place?.kind === 'tab' ? extFor(place.browser) : (!place && isBrowser(lastWork) ? extFor(lastWork.app) : null);
     if (e) {
       const ok = await extCmd(e, 'show', { card, place }).catch(() => false);
-      if (ok) return true;
+      if (ok) { ui.clearCard?.(); return true; }
     }
+    for (const x of exts.values()) extCmd(x, 'clearAll', {}).catch(() => {});
     return ui.showCard(card) !== false;
   }
-  async function switchTo(place) {
+  async function switchTo(place, opts = {}) {
     if (!place) return false;
     if (place.kind === 'tab') {
       const e = extFor(place.browser);
       if (!e) return false;
-      const ok = await extCmd(e, 'switchTo', { place }).catch(() => false);
+      const ok = await extCmd(e, 'switchTo', { place, reopen: !!opts.reopen }).catch(() => false);
       if (ok && browserWin && !isBrowser(fg)) { suppress[browserWin.app] = Date.now() + 1500; await activate(appPlace(browserWin)); }
       return !!ok;
     }
@@ -119,7 +156,14 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
     const prevFgHwnd = lastFgHwnd;
     lastFgHwnd = win.hwnd;
     fg = win;
-    if (win.self || !win.app || E.IGNORED_APPS.includes(win.app)) return;
+    if (win.self || !win.app) return;
+    if (E.IGNORED_APPS.includes(win.app)) {
+      // 桌面、开始菜单、锁屏等：平时不管；0 观察档里也算一段（离开了刚才的窗口）
+      if (prevFgHwnd === win.hwnd) return;
+      clearTimeout(debounce);
+      debounce = setTimeout(() => { if (fg?.hwnd === win.hwnd) observeWin(win).catch(e => log('observe', e)); }, DEBOUNCE_MS);
+      return;
+    }
     if (isBrowser(win)) browserWin = win;
     rememberRecent(win);
     const prev = lastWork;
@@ -131,8 +175,19 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
     debounce = setTimeout(() => evaluateApp(win, prevOther).catch(e => log('evaluate', e)), DEBOUNCE_MS);
   }
 
+  // 0 观察档：记下这一段在哪（浏览器里取当前标签页的网站）。返回 true 表示是观察档，不再往下判断
+  async function observeWin(win) {
+    const s = await engine.getState();
+    if (!s.focus || s.focus.level !== 0) return false;
+    const e = isBrowser(win) && extFor(win.app);
+    const tab = e ? await extCmd(e, 'activeTab', {}).catch(() => null) : null;
+    await engine.observe(tab ? { ...tab, app: win.app, browser: e.browser } : appPlace(win));
+    return true;
+  }
+
   async function evaluateApp(win, prev) {
     if (!fg || fg.hwnd !== win.hwnd) return; // 已经又切走了
+    if (await observeWin(win)) return;
     if (isBrowser(win) && extFor(win.app)) return; // 浏览器里交给扩展按网站判断
     if (Date.now() < (suppress[win.app] || 0)) return;
     const s = await engine.getState();
@@ -199,6 +254,7 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
         const place = p ? p.place : await workPlace();
         const returnPlace = msg.form.returnPlace || (p ? null : place);
         const r = await engine.registerDetour(msg.form, place, returnPlace);
+        if (r.ok && r.started) ui.peek?.(4000); // 岔路开始了：灵动岛马上弹出来，显示新的岔路（0 档没有灵动岛，这句什么都不做）
         if (r.ok && !r.started) {
           if (p) await goBackApp(p);
           if (r.toast) await show(r.toast, null);
@@ -209,19 +265,24 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
         const place = await workPlace();
         const card = await engine.detourFormCard(place);
         if (!card) return { error: '还没有开始一件事' };
+        if (card.quick) return engine.registerDetour({}, place, place); // 0 观察档：不弹表，只记一条
         await show(card, place?.kind === 'tab' ? place : null);
         return { ok: true };
       }
       case 'offline': return { ok: true }; // 中控自己检测断网（见 onOffline）
       case 'endDetour': return engine.endDetour(msg.outcome || 'done');
       case 'extendDetour': return engine.extendDetour();
-      case 'focusAction': return engine.focusAction(msg.action, msg.title, { quiet: !!msg.quiet });
+      case 'focusAction': return engine.focusAction(msg.action, msg.title, { quiet: !!msg.quiet, minutes: msg.minutes });
+      case 'rest': return engine.rest();
+      case 'getStats': return { records: readStats(), now: Date.now() };
       case 'restore': return engine.restore(msg.timeboxMin);
       case 'discardSuspended': return engine.discardSuspended();
       case 'pause': return engine.pause();
       case 'listAction': return engine.listAction(msg);
       case 'labelSwitch': return engine.labelSwitch(msg);
       case 'forget': return engine.forget(msg);
+      case 'setSeason': return engine.setSeason(msg);
+      case 'setLayout': return engine.setLayout(msg);
       default: return { error: 'unknown message' };
     }
   }
@@ -251,12 +312,16 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
     verifyClient: ({ origin }) => !origin || /^(chrome-extension|extension|moz-extension):\/\//.test(origin)
   });
   wss.on('error', e => log('WebSocket 服务启动失败（端口 ' + port + ' 被占用？）', e.message));
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, req) => {
     ws.on('message', async raw => {
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
       if (msg.type === 'hello') {
-        const browser = E.normApp(msg.browser || 'chrome');
+        // 扩展自己只能猜“我大概是 Chrome”；按连接的端口查出真正的进程名更准，任何 Chromium 系浏览器都能认出来
+        let browser = E.normApp(msg.browser || 'chrome');
+        const real = identifyPeer ? E.normApp(await identifyPeer(req?.socket?.remotePort).catch(() => null)) : '';
+        if (real && !E.IGNORED_APPS.includes(real)) { browser = real; learnedBrowsers.add(real); }
+        if (ws.readyState !== 1) return;
         // 同一个浏览器重复连接（比如扩展重新加载）时，关掉旧的那条
         for (const old of exts.values()) if (old.browser === browser && old.ws !== ws) { try { old.ws.close(); } catch {} exts.delete(old.ws); }
         exts.set(ws, { ws, seq: 0, waiting: new Map(), version: msg.version, browser });
@@ -265,8 +330,9 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
       } else if (msg.type === 'rpc') {
         let result = null, error = null;
         try {
-          if (!RPC_METHODS.includes(msg.method)) throw new Error('不支持的调用：' + msg.method);
-          result = await engine[msg.method](...(msg.args || []));
+          if (msg.method === 'showDesktopCard') result = ui.showCard(msg.args?.[0]) !== false; // 网页里画不了卡片时，由中控的卡片窗口显示
+          else if (!RPC_METHODS.includes(msg.method)) throw new Error('不支持的调用：' + msg.method);
+          else result = await engine[msg.method](...(msg.args || []));
           if (msg.method === 'startFocus' && result?.ok) asked.clear();
         } catch (e) { error = String(e?.message || e); }
         ws.send(JSON.stringify({ type: 'reply', id: msg.id, result, error }));
@@ -291,7 +357,7 @@ function createCore({ statePath, ui, activate, minimize = async () => false, por
   engine.resync().catch(e => log('resync', e));
 
   return {
-    engine, handleUi, onForeground, onOffline,
+    engine, handleUi, onForeground, onOffline, readStats,
     status: () => ({ extConnected: exts.size > 0, browsers: [...exts.values()].map(e => e.browser), fg, lastWork }),
     close: () => {
       clearInterval(ping); clearTimeout(debounce); timers.forEach(clearTimeout);

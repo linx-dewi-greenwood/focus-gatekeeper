@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一事一毕 · 纹章海报与纹章积木（原型）</title>
+<style>
+  /* 原型：只用于挑方案，不是正式代码。纹章和海报用 stats.jsonl 的真实记录；积木墙里的甲、乙是模拟数据 */
+  body { margin: 0; background: #ebe8df; color: #1d2321; font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  header, section { padding: 28px 40px 4px; max-width: 1280px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p, .lead { margin: 6px 0 0; color: #6b6558; max-width: 1040px; }
+  h2 { margin: 0; font-size: 19px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 13px; color: #6b6558; }
+  .days { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .day { width: 92px; border: 2px solid transparent; border-radius: 12px; padding: 4px; cursor: pointer; background: #f6f3ec; text-align: center; font-size: 12px; color: #4d483f; }
+  .day.on { border-color: #1d2321; }
+  .day svg { display: block; margin: 0 auto 2px; border-radius: 8px; }
+  .maker { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 16px; align-items: flex-start; }
+  .ctrl { width: 300px; display: flex; flex-direction: column; gap: 14px; }
+  .ctrl .k { font-size: 13px; color: #6b6558; margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid #cfc9ba; background: #fbfaf6; border-radius: 999px; padding: 3px 12px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #1d2321; color: #fff; border-color: #1d2321; }
+  .ctrl input { width: 100%; box-sizing: border-box; border: 1px solid #cfc9ba; border-radius: 8px; padding: 6px 10px; font: inherit; background: #fbfaf6; }
+  .btn { border: 1px solid #1f6f5c; background: #1f6f5c; color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; align-self: flex-start; }
+  .why { font-size: 12px; color: #6b6558; background: #f6f3ec; border-radius: 10px; padding: 10px 12px; line-height: 1.7; }
+  #poster svg { display: block; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  .walls { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; }
+  .wall { width: 280px; }
+  .wall .cap { margin-top: 6px; font-size: 14px; font-weight: 700; }
+  .wall .cap span { display: block; font-size: 12px; font-weight: 400; color: #6b6558; }
+  .wall .cap span.tag { display: inline; }
+  .tag { font-size: 11px; border: 1px solid #c9c3b4; border-radius: 999px; padding: 0 7px; color: #8a8170; margin-left: 6px; font-weight: 400; }
+  .notes { padding: 22px 40px 48px; max-width: 1040px; color: #4d483f; }
+  .notes h3 { font-size: 16px; margin: 18px 0 4px; color: #1d2321; }
+  .notes li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>纹章 · 海报 · 纹章积木</h1>
+  <p>三层：<b>纹章</b>是一天的“母题”，由那天的记录决定长什么样；<b>海报</b>把任意一枚纹章用错位、叠铺、旋转、分形四种方式铺满，配上那天的统计数据，一键导出分享；<b>纹章积木</b>把每一天的纹章做成一块大小不一的拼块，长期拼成一整面墙。纹章和海报全部用你的真实记录。</p>
+</header>
+
+<section>
+  <h2>一 · 你的纹章图鉴（点一枚，下面生成海报）</h2>
+  <p class="lead">每天先按“那天是怎么度过的”选一种纹样家族，再由具体数字决定细节，所以同一家族的两天也长得不一样：</p>
+  <div class="legend"><span><b>弧环</b>：平均每件做 45 分钟以上（长时间深潜）；环数 = 件数</span><span><b>扇鳞</b>：岔路多（平均每件 ≥ 1 次）；扇骨数 = 岔路和时长</span><span><b>点阵</b>：5 件以上的短事（碎片化的一天）</span><span><b>涡旋</b>：当天有岔路转成主路；旋臂数 = 改道次数</span><span><b>波纹</b>：其余的日子；波的起伏 = 岔路</span></div>
+  <div class="days" id="days"></div>
+</section>
+
+<section>
+  <h2>二 · 海报生成器</h2>
+  <div class="maker">
+    <div class="ctrl">
+      <div><div class="k">排版</div><div class="chips" id="layouts"></div></div>
+      <div><div class="k">配色</div><div class="chips" id="palettes"></div></div>
+      <div><div class="k">标题（可改）</div><input id="title"></div>
+      <div class="why" id="why"></div>
+      <button class="btn" id="dl">下载 PNG</button>
+    </div>
+    <div id="poster"></div>
+  </div>
+</section>
+
+<section>
+  <h2>三 · 纹章积木（长期累积）</h2>
+  <p class="lead">每一天是一块圆角拼块：拼块面积 = 那天的专注时长，形状和里面的纹样 = 那天的纹样家族。新的一天贴着已有的拼块、尽量靠近中心放，以前放好的不挪位。两天只是两三块，两个月后拼成一整面墙；常深潜的人满墙弧环，岔路多的人满墙扇鳞。配色跟着上面选的走。</p>
+  <div class="walls" id="walls"></div>
+</section>
+
+<div class="notes">
+  <h3>说明</h3>
+  <ul>
+    <li>真实记录里还没有“改道”信息（12/9 起才记），所以你的图鉴里暂时没有涡旋纹样；积木墙里的甲、乙是模拟数据，可以看到涡旋。</li>
+    <li>海报的配色里，“青金”“青花”饱和度较高。它们只出现在用户自己导出的分享图里，不进日常界面；统计页默认用“一事一毕”配色，和设计原则不冲突。如果你觉得分享图也要克制，可以只留“墨线”和“一事一毕”两套。</li>
+    <li>导出的 PNG 是 1200×1600，标题可以改，统计数字自动带上。</li>
+  </ul>
+</div>
+
+<script>
+const R = [["测试2","d",1793015776211,1793017280381,25,25,0,2,0],["测试3","d",1793018247430,1793018311020,1,1,0,0,0],["写项目定义.md","d",1793090092101,1793093097368,50,50,0,2,0],["rag助手","d",1793098329286,1793101332612,50,50,0,0,0],["一事一毕上github","d",1793103099277,1793106101705,50,50,0,4,0],["一个产品经理面试题模块","s",1793166752336,1793171281368,50,75,0,2,0],["理解精确率和召回率之间的权衡","d",1793171309677,1793172454143,25,19,0,0,0],["focus上github","d",1793174505794,1793176381027,25,31,1,0,0],["pdf转换","d",1793183799934,1793188635575,50,81,0,4,0],["写完报告","s",1793262758077,1793267295130,50,76,1,5,0],["写完需求拆解","d",1793267306909,1793268857659,25,26,0,1,0],["把选举模拟改完","d",1793274125169,1793276229580,50,35,0,1,0],["投递简历","d",1793276242160,1793279240744,50,50,0,5,0],["测试","d",1793350052285,1793350106320,50,1,1,1,0],["找资料","d",1793350129250,1793350182316,25,1,0,0,0],["把prompt搞定","d",1793783207068,1793787717418,50,75,1,4,0],["notion插件","d",1793941584958,1793942285081,25,12,1,0,0],["在obsidian里建信息看板","s",1796621750524,1796626316895,50,76,1,3,0],["在obsidian里正式建立tracker","d",1796626335183,1796628120904,50,30,0,0,0],["boss投递简历","d",1796628729593,1796629454555,25,12,0,0,0],["把今日完成事项计入tracker","d",1796629555076,1796631058044,25,25,0,0,0],["提交git","d",1796631505046,1796631710660,5,3,0,0,0],["备考指南","s",1796632666503,1796633284241,10,10,0,0,0],["登录飞书阅读指南","d",1796633284253,1796633595094,10,5,0,0,0],["阅读并制定计划","s",1796633612358,1796634609671,5,17,0,0,0],["了解今晚做什么","d",1796634609686,1796634924920,5,5,0,0,0],["准备hr面","s",1796634956479,1796638654652,60,62,0,3,0],["等待hr","d",1796638654664,1796639260260,10,10,0,1,0],["去小红书找个设计UI的网站","d",1796712204161,1796712701164,25,8,0,0,0],["确定网站风格","d",1796712714824,1796715615088,50,48,3,3,0],["测试一下新的UI动效","d",1796715733496,1796717983887,25,38,2,1,0],["找到绿色的灵感","d",1796719319378,1796721663571,50,39,0,0,0],["搞清楚选区双层模型","d",1796726788665,1796728523625,30,29,0,0,0],["投完今天的简历","d",1796789846852,1796793267030,50,57,1,1,0],["发布最新的一事一毕","d",1796793310812,1796794994292,50,28,1,1,0]];
+const DAY = 864e5, TZ = 8 * 36e5;
+const f = v => Math.round(v * 10) / 10;
+const sum = a => a.reduce((s, x) => s + x, 0);
+const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${f(2 * r)} 0a${r} ${r} 0 1 0 ${f(-2 * r)} 0`;
+const svg = (layers, label, extra = '') => `<svg width="236" height="236" viewBox="0 0 300 300" role="img" aria-label="${label}">${extra}${layers.map(([d, a]) => d ? `<path d="${d}" ${a}/>` : '').join('')}</svg>`;
+const fmtH = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} 小时${r ? ' ' + r + ' 分' : ''}` : `${r} 分钟`; };
+const INK = '#f4f1ea', AMBER = '#fde68a', WOOD = 'rgba(185,179,166,.55)';
+
+// ---------- 数据：每件事 {idx, day, start, used, parent, via, at, line, det:[{at, end}]} ----------
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function simulate(seed, P) {
+  const r = rng(seed), items = [], parked = [], lines = []; let gap = 0, pendingSwap = null;
+  for (let d = 0; d < 60; d++) {
+    if (d > 1) { if (gap > 0) { gap--; continue; } if (r() < .08) { gap = 1 + Math.floor(r() * 3); continue; } if (r() < .18) continue; }
+    const n = 1 + Math.floor(r() * 4); let m = 13 * 60 + Math.floor(r() * 150);
+    for (let i = 0; i < n; i++) {
+      const used = Math.max(5, Math.round((r() < .5 ? 25 : 50) * (.5 + r() * .9)));
+      let parent = null, via = null, at = 1, line;
+      if (pendingSwap) { parent = pendingSwap.idx; at = pendingSwap.at; via = 'swap'; pendingSwap = null; line = lines.push({}) - 1; }
+      else if (parked.length && r() < P.resume) { const p = parked.splice(Math.floor(r() * parked.length), 1)[0]; parent = p.idx; at = p.at; via = 'parked'; line = lines.push({}) - 1; }
+      else if (lines.length && r() > P.newRoot) { line = lines.length - 1 - Math.floor(r() * Math.min(3, lines.length)); parent = lines[line].last; via = 'cont'; }
+      else line = lines.push({}) - 1;
+      const it = { idx: items.length, day: d, start: m, used, parent, via, at, line, det: [] };
+      const k = r() < P.detRate ? 1 + Math.floor(r() * 3) : 0;
+      for (let j = 0; j < k; j++) {
+        const o = r(), a = (j + 1) / (k + 1), end = o < P.swap && !pendingSwap ? 'swap' : o < P.swap + P.park ? 'parked' : 'done';
+        if (end === 'swap') pendingSwap = { idx: it.idx, at: a };
+        if (end === 'parked') parked.push({ idx: it.idx, at: a });
+        it.det.push({ at: a, end });
+      }
+      lines[line].last = it.idx; items.push(it); m += used + 5 + Math.floor(r() * 30);
+    }
+  }
+  return items;
+}
+const SIM_A = simulate(7, { newRoot: .35, swap: .08, park: .15, resume: .25, detRate: .45 });
+const SIM_B = simulate(21, { newRoot: .12, swap: .16, park: .2, resume: .3, detRate: .7 });
+const dayNo = t => Math.floor((t + TZ) / DAY);
+const d0 = dayNo(R[0][2]), today = dayNo(Date.parse('2026-12-09T12:00:00+08:00'));
+const REAL = []; let realLines = 0;
+R.forEach((r, i) => {
+  const pr = R[i - 1], cont = pr && pr[1] === 's' && r[2] - pr[3] < 45 * 6e4;
+  REAL.push({ idx: i, day: dayNo(r[2]) - d0, start: ((r[2] + TZ) % DAY) / 6e4, used: r[5], parent: cont ? i - 1 : null, via: cont ? 'cont' : null, at: 1,
+    line: cont ? REAL[i - 1].line : realLines++, det: Array.from({ length: r[6] }, (_, j) => ({ at: (j + 1) / (r[6] + 1), end: 'done' })) });
+});
+const STAGES = [
+  { items: SIM_A, days: 2, name: '甲 · 第 2 天', tag: '模拟' },
+  { items: SIM_A, days: 14, name: '甲 · 第 2 周', tag: '模拟' },
+  { items: SIM_A, days: 60, name: '甲 · 第 2 个月', tag: '模拟' },
+  { items: SIM_B, days: 60, name: '乙 · 第 2 个月', tag: '模拟', sep: true },
+  { items: REAL, days: today - d0 + 1, name: '你的真实记录', tag: '10/26 至今' },
+];
+const visible = (items, days) => items.filter(i => i.day < days);
+const memo = new Map();
+const layout = (items, key, fn) => { const k = key + (items === SIM_A ? 'A' : items === SIM_B ? 'B' : 'R'); if (!memo.has(k)) memo.set(k, fn(items)); return memo.get(k); };
+const childVia = vis => { const s = new Set(); vis.forEach(i => { if (i.via === 'swap' || i.via === 'parked') s.add(i.parent + ':' + i.at); }); return s; };
+
+const isTurn = it => it.via === 'swap' || it.via === 'parked';
+const PAL = {
+  ink:   { name: '墨线', bg: '#f3efe6', paper: '#f3efe6', mid: '#e6e0d2', ink: '#1d1d1b', accent: '#1d1d1b', text: '#1d1d1b', sub: '#6b6558' },
+  teal:  { name: '青金', bg: '#0f3d40', paper: '#1d7f7b', mid: '#18646a', ink: '#0b2f33', accent: '#d9a441', text: '#f1e6c8', sub: '#b9c9c0' },
+  blue:  { name: '青花', bg: '#f6f3ec', paper: '#f6f3ec', mid: '#d6e1f2', ink: '#1f4e9c', accent: '#1f4e9c', text: '#1f4e9c', sub: '#5b77a8' },
+  focus: { name: '一事一毕', bg: '#1d2321', paper: '#26302c', mid: '#2f3a36', ink: '#f4f1ea', accent: '#3fae8f', text: '#f4f1ea', sub: '#b9b3a6' },
+};
+const FAM_NAME = { arc: '弧环', fan: '扇鳞', dot: '点阵', spiral: '涡旋', wave: '波纹' };
+
+// ---------- 一天的参数 ----------
+function dayParams(its) {
+  const n = its.length, m = sum(its.map(i => i.used)), d = sum(its.map(i => i.det.length)), t = its.filter(isTurn).length;
+  const fam = t > 0 ? 'spiral' : (d >= 2 && d / n >= 1) ? 'fan' : (n >= 5 && m / n < 25) ? 'dot' : (m / n >= 45) ? 'arc' : 'wave';
+  return { n, m, d, t, fam, seed: its[0].idx * 7 + n };
+}
+function days(items, upto) {
+  const g = new Map(); visible(items, upto).forEach(it => { if (!g.has(it.day)) g.set(it.day, []); g.get(it.day).push(it); });
+  return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([day, its]) => ({ day, its, q: dayParams(its) }));
+}
+
+// ---------- 纹样单元：以 (0,0) 为中心、边长 s ----------
+function unit(q, s, pal) {
+  const sw = w => f(s * w);
+  if (q.fam === 'arc') {
+    const R = s * .62, n = Math.min(10, 2 + q.n * 2);
+    let o = `<circle r="${f(R)}" fill="${pal.paper}" stroke="${pal.ink}" stroke-width="${sw(.02)}"/>`;
+    for (let i = 1; i <= n; i++) o += `<circle cy="${f(i * R * .045)}" r="${f(R * (1 - i / (n + 1.6)))}" fill="none" stroke="${pal.ink}" stroke-opacity="${f(.2 + .7 * i / n)}" stroke-width="${sw(.011)}"/>`;
+    return o + `<circle cy="${f((n + 1) * R * .045)}" r="${f(R * .24)}" fill="${pal.ink}"/>`;
+  }
+  if (q.fam === 'fan') {
+    const R = s * .64, by = s * .32, v = Math.min(40, 10 + q.d * 3 + Math.round(q.m / 20));
+    let o = `<path d="M${f(-R)} ${f(by)}A${f(R)} ${f(R)} 0 0 1 ${f(R)} ${f(by)}Z" fill="${pal.mid}" stroke="${pal.accent}" stroke-width="${sw(.022)}"/>`;
+    o += `<path d="M${f(-R * .86)} ${f(by)}A${f(R * .86)} ${f(R * .86)} 0 0 1 ${f(R * .86)} ${f(by)}" fill="none" stroke="${pal.ink}" stroke-width="${sw(.012)}"/>`;
+    let vein = '';
+    for (let j = 0; j < v; j++) {
+      const a = Math.PI + Math.PI * (j + .5) / v, ex = Math.cos(a) * R * .82, ey = by + Math.sin(a) * R * .82, w = (hash(q.seed + j, 3) - .5) * s * .08;
+      vein += `M0 ${f(by)}Q${f(ex * .5 + w)} ${f(by + (ey - by) * .5)} ${f(ex)} ${f(ey)}`;
+    }
+    return o + `<path d="${vein}" fill="none" stroke="${pal.accent}" stroke-width="${sw(.008)}" stroke-opacity=".9"/>`;
+  }
+  if (q.fam === 'spiral') {
+    const arms = Math.min(5, 1 + q.t), R = s * .46;
+    let o = `<circle r="${f(R)}" fill="${pal.paper}" stroke="${pal.ink}" stroke-width="${sw(.02)}"/>`, d = '';
+    for (let a = 0; a < arms; a++) for (let i = 0; i <= 60; i++) { const t = i / 60, th = a * 2 * Math.PI / arms + t * Math.PI * 4.2, r = R * .92 * t; d += (i ? 'L' : 'M') + f(Math.cos(th) * r) + ' ' + f(Math.sin(th) * r); }
+    return o + `<path d="${d}" fill="none" stroke="${pal.accent}" stroke-width="${sw(.018)}"/>`;
+  }
+  if (q.fam === 'dot') {
+    const g = Math.min(6, 3 + Math.floor(q.n / 3)), c = s / g, h = s / 2;
+    let o = `<rect x="${f(-h)}" y="${f(-h)}" width="${f(s)}" height="${f(s)}" rx="${f(s * .08)}" fill="${pal.paper}" stroke="${pal.ink}" stroke-width="${sw(.02)}"/>`, grid = '';
+    for (let i = 0; i < g; i++) for (let j = 0; j < g; j++) { const x = -h + c * (i + .5), y = -h + c * (j + .5), filled = (i + j + q.seed) % 3 !== 0; o += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(c * .26)}" fill="${filled ? pal.ink : 'none'}" stroke="${pal.ink}" stroke-width="${sw(.012)}"/>`; }
+    for (let i = 1; i < g; i++) grid += `M${f(-h + c * i)} ${f(-h)}V${f(h)}M${f(-h)} ${f(-h + c * i)}H${f(h)}`;
+    return o + `<path d="${grid}" stroke="${pal.ink}" stroke-opacity=".25" stroke-width="${sw(.008)}"/>`;
+  }
+  // wave
+  const k = 3 + Math.min(6, q.n), h = s / 2, amp = s * (.04 + .035 * Math.min(4, q.d)), wl = s / (1.2 + q.n * .25);
+  let o = `<rect x="${f(-h)}" y="${f(-h)}" width="${f(s)}" height="${f(s)}" rx="${f(s * .08)}" fill="${pal.mid}" stroke="${pal.ink}" stroke-width="${sw(.02)}"/>`, d = '';
+  for (let i = 1; i <= k; i++) { const y0 = -h + s * i / (k + 1); for (let x = -h * .92, st = 0; x <= h * .92; x += s / 40, st++) d += (st ? 'L' : 'M') + f(x) + ' ' + f(y0 + Math.sin(x / wl * 2 * Math.PI + i) * amp); }
+  return o + `<path d="${d}" fill="none" stroke="${pal.ink}" stroke-width="${sw(.016)}"/>`;
+}
+const place = (q, x, y, s, pal, rot = 0) => `<g transform="translate(${f(x)} ${f(y)})${rot ? ` rotate(${f(rot)})` : ''}">${unit(q, s, pal)}</g>`;
+
+// ---------- 海报排版：图案区 40..560 × 40..560，下方文字 ----------
+let clipN = 0;
+const LAYOUTS = {
+  brick: { name: '错位铺满', draw(q, pal) {
+    const id = 'pc' + (clipN++), cols = Math.max(4, Math.min(8, 3 + q.n)), s = 520 / cols;
+    let o = '';
+    for (let r = -1; r <= cols * 1.3 + 1; r++) for (let c = -1; c <= cols; c++) o += place(q, 40 + (c + (r % 2 ? .5 : 0)) * s + s / 2, 40 + r * s * .78 + s / 2, s, pal);
+    return `<clipPath id="${id}"><rect x="40" y="40" width="520" height="520"/></clipPath><g clip-path="url(#${id})">${o}</g><rect x="40" y="40" width="520" height="520" fill="none" stroke="${pal.ink}" stroke-width="2"/>`;
+  } },
+  scale: { name: '鳞片叠铺', full: true, draw(q, pal) {
+    let o = ''; const base = 96;
+    for (let r = 0; r < 26; r++) for (let c = -1; c < 8; c++) { const s = base * (.82 + .36 * hash(r * 13 + c, q.seed)); o += place(q, c * base * .92 + (r % 2 ? base * .46 : 0) + base / 2, r * base * .36, s, pal); }
+    return o;
+  } },
+  rotate: { name: '旋转', draw(q, pal) {
+    const id = 'pc' + (clipN++), k = 6 + 2 * Math.min(3, q.n % 4);
+    let o = place(q, 300, 300, 150, pal);
+    [[150, k, 92], [230, k * 2, 62], [300, k * 3, 44]].forEach(([r, n, s], ri) => { for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n + ri * .2; o = place(q, 300 + Math.cos(a) * r, 300 + Math.sin(a) * r, s, pal, a * 180 / Math.PI + 90) + o; } });
+    return `<clipPath id="${id}"><rect x="40" y="40" width="520" height="520"/></clipPath><g clip-path="url(#${id})">${o}</g><rect x="40" y="40" width="520" height="520" fill="none" stroke="${pal.ink}" stroke-width="2"/>`;
+  } },
+  fractal: { name: '分形', draw(q, pal) {
+    let o = '', defs = '';
+    const split = (x, y, w, dep) => {
+      if (dep < 4 && hash(x * 3 + y * 7 + dep, q.seed) < [1, .75, .55 + q.n * .03, .35][dep]) { const h = w / 2; split(x, y, h, dep + 1); split(x + h, y, h, dep + 1); split(x, y + h, h, dep + 1); split(x + h, y + h, h, dep + 1); return; }
+      const id = 'pc' + (clipN++);
+      defs += `<clipPath id="${id}"><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(w)}"/></clipPath>`;
+      o += `<g clip-path="url(#${id})"><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(w)}" fill="${pal.bg}"/>${place(q, x + w / 2, y + w / 2, w * .96, pal, (dep % 2) * 90)}</g><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(w)}" fill="none" stroke="${pal.ink}" stroke-width="1.2"/>`;
+    };
+    split(40, 40, 520, 0);
+    return defs + o;
+  } },
+};
+
+// ---------- 状态与渲染 ----------
+const REAL_DAYS = days(REAL, today - d0 + 1);
+const dateOf = day => { const t = new Date((d0 + day) * DAY); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; };
+const CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+const cnDay = n => n <= 10 ? CN[n] : n < 20 ? '十' + CN[n - 10] : CN[Math.floor(n / 10)] + '十' + (n % 10 ? CN[n % 10] : '');
+const st = { pick: REAL_DAYS.length - 2, layout: 'brick', pal: 'ink', title: null };
+
+function poster() {
+  const D = REAL_DAYS[st.pick], q = D.q, pal = PAL[st.pal], L = LAYOUTS[st.layout], dt = dateOf(D.day);
+  const title = st.title ?? `${CN[dt.m]}月${cnDay(dt.d)}日 · ${FAM_NAME[q.fam]}`;
+  const stat = `${q.n} 件事 · ${fmtH(q.m)} · 岔路 ${q.d} 次 · 改道 ${q.t} 次`;
+  const art = L.draw(q, pal);
+  const textBlock = L.full
+    ? `<rect x="0" y="600" width="600" height="200" fill="${pal.bg}" opacity=".94"/>`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 600 800">
+    <rect width="600" height="800" fill="${pal.bg}"/>${art}${textBlock}
+    <text x="300" y="668" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="46" font-weight="700" fill="${pal.text}">${esc(title)}</text>
+    <text x="300" y="712" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="19" fill="${pal.sub}">${stat}</text>
+    <text x="300" y="764" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="17" fill="${pal.sub}">${dt.y}.${dt.m}.${dt.d}  ·  一事一毕</text>
+  </svg>`;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function renderDays() {
+  document.getElementById('days').innerHTML = REAL_DAYS.map((D, i) => {
+    const dt = dateOf(D.day), pal = PAL[st.pal];
+    return `<div class="day${i === st.pick ? ' on' : ''}" data-i="${i}"><svg width="80" height="80" viewBox="-50 -50 100 100"><rect x="-50" y="-50" width="100" height="100" fill="${pal.bg}"/>${unit(D.q, 70, pal)}</svg>${dt.m}/${dt.d} · ${FAM_NAME[D.q.fam]}<br><span style="color:#8a8170">${D.q.n} 件 · ${fmtH(D.q.m)}</span></div>`;
+  }).join('');
+}
+function renderMaker() {
+  document.getElementById('layouts').innerHTML = Object.entries(LAYOUTS).map(([k, l]) => `<span class="chip${k === st.layout ? ' on' : ''}" data-l="${k}">${l.name}</span>`).join('');
+  document.getElementById('palettes').innerHTML = Object.entries(PAL).map(([k, p]) => `<span class="chip${k === st.pal ? ' on' : ''}" data-p="${k}">${p.name}</span>`).join('');
+  const D = REAL_DAYS[st.pick], q = D.q, dt = dateOf(D.day);
+  document.getElementById('title').value = st.title ?? `${CN[dt.m]}月${cnDay(dt.d)}日 · ${FAM_NAME[q.fam]}`;
+  const why = { arc: `平均每件 ${Math.round(q.m / q.n)} 分钟，属于长时间深潜，所以是弧环；${q.n} 件事 → ${Math.min(10, 2 + q.n * 2)} 道环。`,
+    fan: `${q.n} 件事里有 ${q.d} 次岔路，所以是扇鳞；扇骨数由岔路次数和总时长决定。`,
+    dot: `${q.n} 件事、平均每件 ${Math.round(q.m / q.n)} 分钟，是碎片化的一天，所以是点阵。`,
+    spiral: `这天有 ${q.t} 次岔路转成主路，所以是涡旋，旋臂数 = 改道次数 + 1。`,
+    wave: `其余情况用波纹；${q.n} 件事 → ${3 + Math.min(6, q.n)} 道波，${q.d} 次岔路决定起伏。` }[q.fam];
+  document.getElementById('why').innerHTML = `<b>${dt.m}/${dt.d} 为什么是${FAM_NAME[q.fam]}</b><br>${why}`;
+  document.getElementById('poster').innerHTML = poster();
+}
+
+// ---------- 纹章积木 ----------
+function wall(items, upto, pal) {
+  const DS = days(items, upto), N = 35, cell = 8, occ = new Uint8Array(N * N);
+  const free = (x, y, w, h) => { if (x < 0 || y < 0 || x + w > N || y + h > N) return false; for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) if (occ[j * N + i]) return false; return true; };
+  const touches = (x, y, w, h) => { for (let i = x - 1; i <= x + w; i++) for (let j = y - 1; j <= y + h; j++) if (i >= 0 && j >= 0 && i < N && j < N && occ[j * N + i]) return true; return false; };
+  const ASP = { arc: 1, fan: 1.3, dot: 1.6, spiral: 1, wave: .55 };
+  let defs = '', body = '', placed = 0;
+  DS.forEach(D => {
+    const area = Math.max(2, Math.min(30, Math.round(D.q.m / 12)));
+    let w = Math.max(1, Math.round(Math.sqrt(area * ASP[D.q.fam]))), h = Math.max(1, Math.round(area / w));
+    let best = null, bd = 1e9;
+    for (let x = 0; x <= N - w; x++) for (let y = 0; y <= N - h; y++) {
+      const d = Math.hypot(x + w / 2 - N / 2, y + h / 2 - N / 2) + hash(D.day * 31 + x, y) * .8;
+      if (d < bd && free(x, y, w, h) && (!placed || touches(x, y, w, h))) { bd = d; best = [x, y]; }
+    }
+    if (!best) return;
+    const [x, y] = best; for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) occ[j * N + i] = 1; placed++;
+    const X = x * cell + 1.2, Y = y * cell + 1.2, W = w * cell - 2.4, H = h * cell - 2.4, id = 'wc' + (clipN++), u = 9 + (hash(D.day, 9) * 4);
+    let fillU = '';
+    for (let r = 0; r * u * .8 < H + u; r++) for (let c = -1; c * u < W + u; c++) fillU += place(D.q, X + c * u + (r % 2 ? u / 2 : 0) + u / 2, Y + r * u * .8 + u / 2, u, pal);
+    defs += `<clipPath id="${id}"><rect x="${f(X)}" y="${f(Y)}" width="${f(W)}" height="${f(H)}" rx="3"/></clipPath>`;
+    body += `<g clip-path="url(#${id})"><rect x="${f(X)}" y="${f(Y)}" width="${f(W)}" height="${f(H)}" fill="${pal.bg}"/>${fillU}</g><rect x="${f(X)}" y="${f(Y)}" width="${f(W)}" height="${f(H)}" rx="3" fill="none" stroke="${pal.ink}" stroke-width=".9"/>`;
+  });
+  return `<svg width="280" height="280" viewBox="0 0 280 280"><rect width="280" height="280" fill="${pal.bg === '#1d2321' || pal.bg === '#0f3d40' ? pal.bg : '#fbf9f3'}"/>${defs}${body}</svg>`;
+}
+function renderWalls() {
+  const pal = PAL[st.pal];
+  const W = [
+    [SIM_A, 14, '甲 · 第 2 周', '模拟'], [SIM_A, 60, '甲 · 第 2 个月', '模拟'], [SIM_B, 60, '乙 · 第 2 个月', '模拟'], [REAL, today - d0 + 1, '你的真实记录', '10/26 至今'],
+  ];
+  document.getElementById('walls').innerHTML = W.map(([items, upto, name, tag]) => {
+    const DS = days(items, upto), cnt = {}; DS.forEach(D => cnt[D.q.fam] = (cnt[D.q.fam] || 0) + 1);
+    return `<div class="wall">${wall(items, upto, pal)}<div class="cap">${name}<span class="tag">${tag}</span><span>${DS.length} 天 · ${Object.entries(cnt).map(([k, v]) => FAM_NAME[k] + ' ' + v).join(' · ')}</span></div></div>`;
+  }).join('');
+}
+
+// ---------- 交互 ----------
+document.getElementById('days').addEventListener('click', e => { const d = e.target.closest('.day'); if (!d) return; st.pick = +d.dataset.i; st.title = null; renderDays(); renderMaker(); });
+document.getElementById('layouts').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if (c) { st.layout = c.dataset.l; renderMaker(); } });
+document.getElementById('palettes').addEventListener('click', e => { const c = e.target.closest('[data-p]'); if (c) { st.pal = c.dataset.p; renderDays(); renderMaker(); renderWalls(); } });
+document.getElementById('title').addEventListener('input', e => { st.title = e.target.value; document.getElementById('poster').innerHTML = poster(); });
+document.getElementById('dl').addEventListener('click', () => {
+  const svgText = document.querySelector('#poster svg').outerHTML.replace('width="360" height="480"', 'width="1200" height="1600"');
+  const img = new Image();
+  img.onload = () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; c.getContext('2d').drawImage(img, 0, 0); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '一事一毕-纹章海报.png'; a.click(); }); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+});
+renderDays(); renderMaker(); renderWalls();
+</script>
+</body>
+</html>

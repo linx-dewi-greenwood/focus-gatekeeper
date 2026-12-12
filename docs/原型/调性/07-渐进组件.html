@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-season="s3">
+<head>
+<meta charset="utf-8">
+<title>07 渐进组件 · 一事一毕</title>
+<style>
+:root{--paper:#f1e6cf;--ink:#1b1a17;--ink-soft:#5f5647;--hair:#b9a27c;--acc:#e2532b;--on-acc:#fff;--acc-text:#b13b17;--acc2:#2e7b70;--acc2-text:#286b61;
+  --isle:#1b1a17;--isle-text:#f1e6cf;--isle-dim:#b5a688;--isle-tag:#e2532b;--isle-tag-text:#fff;--isle-tag-det:#2e7b70;--isle-tag-det-text:#f1e6cf;
+  --mono:"Cascadia Mono",Consolas,monospace;--sans:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+[data-season=s2]{--paper:#eaeaea;--ink:#262a35;--ink-soft:#575c68;--hair:#a7abb3;--acc:#ff2f63;--acc-text:#c2104a;--acc2:#08d9d6;--acc2-text:#03716f;
+  --isle:#262a35;--isle-text:#eaeaea;--isle-dim:#a3a8b3;--isle-tag:#ff2f63;--isle-tag-det:#08d9d6;--isle-tag-det-text:#262a35}
+[data-season=s3]{--paper:#dee2f2;--ink:#2a1b25;--ink-soft:#5a4e5f;--hair:#a3afc8;--acc:#752848;--acc-text:#752848;--acc2:#90acc6;--acc2-text:#45627f;
+  --isle:#2a1b25;--isle-text:#dee2f2;--isle-dim:#ada2b4;--isle-tag:#752848;--isle-tag-det:#90acc6;--isle-tag-det-text:#2a1b25}
+*{box-sizing:border-box;margin:0}
+body{background:#d9d6cf;font:14px/1.5 var(--sans);color:#222;padding:20px 24px 30px;min-width:1500px}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* ===== 页面外壳（演示控制，不属于设计） ===== */
+.ph{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+.ph h1{font-size:20px}
+.ph .sub{font-size:12px;color:#555}
+.ctl{display:flex;gap:6px;align-items:center;font-size:12px}
+.ctl button{border:1px solid #333;background:#fff;padding:3px 10px;font-size:12px}
+.ctl button.on{background:#222;color:#fff}
+.steps{display:flex;gap:0;margin-bottom:12px;border:1px solid #333;background:#fff;width:max-content}
+.steps button{border:0;background:none;padding:6px 12px;font-size:12px;text-align:left;line-height:1.35}
+.steps button+button{border-left:1px solid #bbb}
+.steps button small{display:block;color:#777;font-size:11px}
+.steps button.on{background:#222;color:#fff}.steps button.on small{color:#ccc}
+.steps button.past{background:#eee}
+.main{display:flex;gap:22px;align-items:flex-start}
+
+/* ===== 模拟桌面（整块当作电脑桌面） ===== */
+.desk{position:relative;width:1140px;height:820px;flex:none;overflow:hidden;
+  background:linear-gradient(160deg,#5d6b7a 0%,#8a95a0 45%,#b9b2a4 100%)}
+.desk .fakeapp{position:absolute;left:640px;top:120px;width:460px;height:560px;background:#f7f7f5;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:44px 34px;color:#999;font-size:13px;line-height:2}
+.desk .fakeapp::before{content:"";position:absolute;left:0;right:0;top:0;height:30px;background:#ebebe8;border-radius:8px 8px 0 0}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:40px;background:rgba(30,30,30,.55)}
+/* 灵动岛：原样，只换季节色 */
+.isle{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--isle);color:var(--isle-text);border-radius:999px;height:34px;display:flex;align-items:center;gap:10px;padding:0 6px 0 6px;font-size:13px;white-space:nowrap;z-index:50}
+.isle .tag{background:var(--isle-tag);color:var(--isle-tag-text);border-radius:999px;padding:1px 9px;font:11px var(--mono)}
+.isle .tag.det{background:var(--isle-tag-det);color:var(--isle-tag-det-text)}
+.isle .tm{font:13px var(--mono)}
+.isle .dim{color:var(--isle-dim);font-size:12px}
+.isle .bt{border:1px solid var(--isle-dim);border-radius:999px;padding:0 9px;font-size:12px;color:var(--isle-text)}
+.isle.idle{padding:0 16px;color:var(--isle-dim);font-size:12px}
+
+/* ===== 组件：一层细框，标题栏是拖动区 ===== */
+.w{position:absolute;background:var(--paper);border:1px solid var(--ink);color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.18);transition:box-shadow .15s}
+.w.dragging{box-shadow:0 12px 28px rgba(0,0,0,.3);z-index:40;transition:none}
+.w.snapped{box-shadow:none}
+.group-shadow{position:absolute;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.wh{display:flex;align-items:center;gap:6px;padding:8px 6px 6px 14px;border-bottom:1px dashed var(--hair);font-size:13px;font-weight:700;cursor:grab;user-select:none}
+.wh .sp{flex:1}
+.wh button{border:0;background:none;width:24px;height:22px;font-size:14px;font-weight:400;color:var(--ink);padding:0}
+.wh button:hover{background:var(--ink);color:var(--paper)}
+.wb{padding:12px 14px 14px}
+.snapline{position:absolute;background:var(--acc);pointer-events:none;z-index:45}
+/* 新建主线（= 用户截图） */
+.q{width:100%;border:0;border-bottom:1.5px solid var(--ink);background:none;font:20px/1.4 var(--sans);color:var(--ink);padding:4px 0 8px;outline:none}
+.q::placeholder{color:var(--ink-soft);opacity:.8}
+.row{display:flex;align-items:flex-start;gap:10px;margin-top:14px}
+.row .lab{width:42px;flex:none;font-size:13px;color:var(--ink-soft);padding-top:2px}
+.toks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1}
+.tok{border:1px solid var(--hair);padding:0 8px;font-size:14px;background:none;line-height:1.7}
+.tok.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tok.in{color:var(--ink-soft);min-width:64px}
+.unit,.tip{font-size:12px;color:var(--ink-soft)}
+.tip{width:100%;margin-top:2px}
+.line{flex:1;border:0;border-bottom:1px solid var(--ink);background:none;font:13px var(--sans);color:var(--ink);padding:2px 0 5px;min-width:0}
+.line::placeholder{color:var(--ink-soft);opacity:.8}
+.more{display:block;border:0;background:none;padding:0;margin-top:12px;font-size:12px;color:var(--ink-soft);text-align:left}
+.more:hover{color:var(--ink)}
+.b{height:38px;border:1px solid var(--ink);background:var(--paper);font-size:14px;padding:0 10px}
+.b.p{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:700}
+.b.wide{width:100%;margin-top:14px;font-size:15px}
+/* 倒计时（新建主线原地变形而来） */
+.lbl{font-size:12px;color:var(--ink-soft)}
+.now{position:relative;display:inline-block;font-size:18px;font-weight:700;color:var(--on-acc);padding:1px 7px;margin:4px 0 0 6px;isolation:isolate}
+.now svg{position:absolute;z-index:-1;shape-rendering:crispEdges}.now svg rect{fill:var(--acc)}
+.big{font:50px/1 var(--mono);letter-spacing:-1px;margin:10px 0 8px}
+.prog{height:3px;background:color-mix(in srgb,var(--ink) 14%,transparent);position:relative}.prog i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft);margin-top:6px}.meta b{font:12px var(--mono);color:var(--ink)}
+.acts{display:flex;gap:8px;margin-top:14px}.acts .b{flex:1}.acts .b.p{flex:1.4}
+.links{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--ink-soft)}.links span{text-decoration:underline;text-decoration-color:var(--hair);text-underline-offset:3px}
+/* 解锁提示：一行很轻的字，不弹窗 */
+.unlock{margin-top:12px;padding-top:8px;border-top:1px dashed var(--hair);font-size:12px;color:var(--ink-soft)}
+.unlock b{color:var(--acc-text);font-weight:400}
+/* 其他组件 */
+.tr{font-size:14px;line-height:1.9}.tr div{display:flex;gap:8px;color:var(--ink-soft)}.tr div span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr div em{font:normal 12px var(--mono)}.tr .cur{color:var(--ink);font-weight:700}
+.li{display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0}.li .bx{width:10px;height:10px;border:1px solid var(--ink);flex:none}.li span:nth-child(2){flex:1}.li .x{font-size:12px;color:var(--ink-soft)}
+.chip{display:inline-block;border:1px solid var(--hair);padding:0 7px;font-size:12px;margin:2px 4px 2px 0}
+.small{font-size:12px;color:var(--ink-soft)}
+.emb{display:flex;gap:14px;align-items:center}.emb canvas{width:88px;height:88px;image-rendering:pixelated}
+.tot{font:36px/1 var(--mono)}.kv{font-size:12px;color:var(--ink-soft);margin-top:4px}.kv b{font:12px var(--mono);color:var(--ink)}
+.sh{display:flex;gap:6px;margin-top:10px}.sh .b{height:30px;font-size:12px;flex:1}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--ink-soft)}
+.wk canvas{width:30px;height:30px;image-rendering:pixelated;display:block;margin:0 auto 2px}.wk .nil{height:30px;margin-bottom:2px;line-height:30px}.wk .td{color:var(--ink);font-weight:700}
+.plot{width:100%;height:120px;display:block}
+/* ⋯ 组件 菜单 */
+.menu{position:absolute;right:4px;top:34px;width:200px;background:var(--paper);border:1px solid var(--ink);z-index:60;font-size:13px;font-weight:400;cursor:default}
+.menu div{padding:6px 12px;display:flex;justify-content:space-between}
+.menu div small{color:var(--ink-soft);font-size:12px}
+.menu .hd{font-size:12px;color:var(--ink-soft);padding-bottom:2px}
+.menu .off{color:var(--ink-soft)}
+.menu div.it:hover{background:var(--ink);color:var(--paper)}
+.menu hr{border:0;border-top:1px solid var(--hair)}
+/* 新组件出现：局部刷新一次 */
+.fresh::after{content:"";position:absolute;inset:0;pointer-events:none;animation:rf .5s steps(1) both}
+@keyframes rf{0%{background:var(--ink)}30%{background:radial-gradient(var(--ink) 1px,transparent 1.5px) 0 0/4px 4px}65%,100%{background:none}}
+@media (prefers-reduced-motion:reduce){.fresh::after{display:none}}
+
+/* ===== 侧边说明 ===== */
+.side{width:300px;font-size:12px;line-height:1.7;color:#333}
+.side h3{font-size:13px;margin:0 0 6px}
+.side table{border-collapse:collapse;width:100%;margin-bottom:14px;background:#fff}
+.side td,.side th{border:1px solid #bbb;padding:4px 6px;vertical-align:top;text-align:left}
+.side th{font-weight:400;color:#666}
+.side tr.cur td{background:#222;color:#fff}
+.side p{margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="ph">
+  <h1>07 渐进组件</h1>
+  <span class="sub">一点进来只有“新建主线”；别的组件跟着使用进度一块块长出来。整块灰框 = 你的电脑桌面。</span>
+  <span class="ctl">季节 <button data-s="s1">纹样</button><button data-s="s2">赤青撞墨</button><button data-s="s3">雾紫</button></span>
+  <span class="ctl">新建主线 <button data-x="0">更多设置折叠</button><button data-x="1">全部展开（= 截图原样）</button></span>
+  <span class="ctl"><button id="reset">组件回到默认位置</button></span>
+</div>
+<div class="steps" id="steps"></div>
+<div class="main">
+  <div class="desk" id="desk">
+    <div class="fakeapp">（你正在用的软件，例如 Word）<br>——————————————<br>——————————<br>————————————————<br>——————</div>
+    <div class="taskbar"></div>
+    <div class="isle" id="isle"></div>
+  </div>
+  <div class="side">
+    <h3>解锁顺序</h3>
+    <table id="rules"></table>
+    <h3>为什么是这个顺序</h3>
+    <p>跟着一件事的生命周期走：<b>开始 → 岔路 → 稍后 → 放行 → 收尾 → 长期</b>。用户第一次碰到某个情况时，正好需要处理它的那块组件才出现，所以每块组件第一次出现时，用户都知道它是干什么的。</p>
+    <p>首次只要写一句话、点“开始”。时间盒和提醒都有默认值，更多设置默认折叠。</p>
+    <p><b>解锁不打扰：</b>不弹窗，只在新建主线 / 倒计时组件底部多一行小字，新组件刷新一下就停。</p>
+    <p><b>组件化：</b>拖标题栏移动；靠近另一块组件 12px 内会吸附，贴成一块面板；拖开就拆开。× 收起，从第一块的“⋯ → 组件”找回。</p>
+    <p><b>没变：</b>灵动岛形状、季节色、墨渍只盖当前这一件事。</p>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), desk=$('#desk');
+/* ---------- 进度：每一步 = 用户第一次做了某件事 ---------- */
+const STEPS=[
+  {k:'首次打开',d:'只有新建主线',main:'new',unlock:null},
+  {k:'点了“开始”',d:'原地变成倒计时',main:'focus',unlock:null,hint:'新建主线变成了倒计时。被打断时点“我被打断了”或按 Alt+B。'},
+  {k:'第一次登记岔路',d:'解锁 岔路栈',main:'detour',unlock:'stack',hint:'<b>新组件 · 岔路栈</b>：你刚登记了第一条岔路，它记着回去的路。'},
+  {k:'第一次记到稍后',d:'解锁 稍后清单',main:'focus',unlock:'later',hint:'<b>新组件 · 稍后清单</b>：“回导师邮件”先放这儿，做完再看。'},
+  {k:'第一次“属于，继续”',d:'解锁 放行规则',main:'focus',unlock:'rules',hint:'<b>新组件 · 放行规则</b>：知网以后做这件事时自动放行，可在这里取消。'},
+  {k:'第一次完成一轮',d:'解锁 今日纹章',main:'new',unlock:'emb',hint:'<b>新组件 · 今日纹章</b>：做完的事会长成一枚纹章，可以分享。'},
+  {k:'累计用了 3 天',d:'解锁 本周图鉴',main:'new',unlock:'week',hint:'<b>新组件 · 本周图鉴</b>：这周每天一枚。'},
+  {k:'累计 10 条岔路',d:'解锁 坐标 · 准星',main:'focus',unlock:'plot',hint:'<b>新组件 · 坐标</b>：看一件事里你什么时候、走得多远。'}
+];
+const ORDER=['stack','later','rules','emb','week','plot'];
+const NAME={main:'',stack:'岔路栈',later:'稍后清单',rules:'放行规则',emb:'今日纹章',week:'本周图鉴',plot:'坐标 · 准星'};
+const WIDTH={main:380,stack:250,later:250,rules:250,emb:300,week:300,plot:380};
+// 默认位置：新组件吸附在已有组件旁边（右侧一列 / 下方）
+const HOME={main:[40,70],stack:[419,70],later:[419,0],rules:[419,0],emb:[40,0],week:[40,0],plot:[40,0]};
+let step=0, expand=false, pos={}, hidden={}, menuOpen=false, lastStep=-1;
+
+/* ---------- 组件内容 ---------- */
+const S=()=>STEPS[step];
+function newForm(){
+  const next=step>=5;
+  const more=`<div class="row"><span class="lab">提醒</span><div class="toks"><button class="tok">0 观察</button><button class="tok on">1 轻提示</button><button class="tok">2 坚定</button><button class="tok">3 严格</button><div class="tip">角落小卡片，3 秒后消失</div></div></div>
+    <div class="row"><span class="lab">应用</span><div class="toks"><button class="tok">Word</button><button class="tok">VS Code</button></div></div>
+    <div class="row"><span class="lab">网站</span><input class="line" placeholder="overleaf.com, docs.google.com（可留空）"></div>`;
+  return `<input class="q" placeholder="只写一件事，例如：写完报告第 3 节">
+    ${next?'<div class="row"><span class="lab">下一件</span><div class="toks"><button class="tok">回导师邮件</button></div></div>':''}
+    <div class="row"><span class="lab">时间盒</span><div class="toks"><button class="tok">25′</button><button class="tok on">50′</button><button class="tok">90′</button><button class="tok in">自定义</button><span class="unit">分钟</span></div></div>
+    ${expand?more:'<button class="more" data-more>提醒：轻提示 · 应用、网站自动记　更多设置 ▾</button>'}
+    <button class="b p wide">开始</button>`;
+}
+function timer(det){
+  return `<div class="lbl">${det?'现在做 · 岔路第 1 层':'现在做'}</div><span class="now">${det?'修网络':'写完报告第 3 节'}</span>
+    <div class="big">${det?'04:07':'38:12'}</div><div class="prog"><i style="width:${det?59:15}%"></i></div>
+    <div class="meta"><span>${det?'岔路 · 共 10′':'剩余 · 共 45′'}</span><span>${det?'主线还剩 <b>38:12</b>':'14:20 开始'}</span></div>
+    <div class="acts">${det?'<button class="b p">岔路完成，回主线</button>':'<button class="b p">完成</button>'}<button class="b">我被打断了</button></div>
+    <div class="links">${det?'<span>完成主线</span>':'<span>暂停 10 分钟</span>'}<span>放弃</span></div>`;
+}
+const BODY={
+  stack:()=>S().main==='detour'?`<div class="tr"><div><span>主线 · 写完报告第 3 节</span><em>暂停</em></div><div class="cur" style="padding-left:14px"><span>└ 修网络</span><em>04:07</em></div></div>`
+    :S().main==='new'?`<div class="small">现在没有岔路 · 今天收回 1 条</div>`
+    :`<div class="tr"><div class="cur"><span>主线 · 写完报告第 3 节</span><em>在线上</em></div></div><div class="small">今天收回 1 条岔路</div>`,
+  later:()=>`<div class="li"><span class="bx"></span><span>回导师邮件</span><span class="x">↑ ×</span></div>`,
+  rules:()=>`<div class="small">做「写完报告第 3 节」时放行</div><div style="margin-top:4px"><span class="chip">cnki.net ×</span><span class="chip">Word ×</span></div>`,
+  emb:()=>`<div class="emb"><canvas data-emb="1"></canvas><div><div class="tot">0:45</div><div class="kv">今天完成 <b>1</b> 件 · 岔路 <b>1</b></div></div></div><div class="sh"><button class="b p">复制分享图</button><button class="b">保存</button></div>`,
+  week:()=>`<div class="wk">${['一','二','三','四','五','六','日'].map((d,i)=>`<div class="${i===2?'td':''}">${i<3?`<canvas data-emb="${i+2}"></canvas>`:'<div class="nil">·</div>'}${i===2?'今天':d}</div>`).join('')}</div>`,
+  plot:()=>`<svg class="plot" viewBox="0 0 360 120"><g stroke="var(--ink)" fill="none">
+    <line x1="40" x2="350" y1="100" y2="100"/><line x1="40" x2="350" y1="70" y2="70" stroke-dasharray="1 3"/><line x1="40" x2="350" y1="40" y2="40" stroke-dasharray="1 3"/>
+    <path d="M40 100 H120 V70 H150 V40 H170 V70 H190 V100 H260 V70 H280 V100 H300" stroke-width="2"/></g>
+    <rect x="295" y="95" width="10" height="10" fill="var(--acc)"/><text x="34" y="104" font-size="10" text-anchor="end" fill="var(--ink)">主线</text><text x="34" y="44" font-size="10" text-anchor="end" fill="var(--ink)">2 层</text></svg>`
+};
+function unlocked(){return ORDER.filter(id=>STEPS.slice(0,step+1).some(s=>s.unlock===id));}
+function mainTitle(){return {new:'新建主线',focus:'主线',detour:'主线 · 岔路中'}[S().main];}
+
+/* ---------- 渲染 ---------- */
+function blob(w,h,seed){let s=seed;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const px=4,pad=6,W=w+pad*2,H=h+4;
+  const L=[[W/2,H/2,W/2-4,H/2-2],[W*(.2+rnd()*.2),H*.5,W*.28,H*.5],[W*(.6+rnd()*.2),H*.5,W*.3,H*.5]];let r='';
+  for(let y=0;y<H;y+=px)for(let x=0;x<W;x+=px){let d=9;for(const[cx,cy,rx,ry]of L){const dx=(x+2-cx)/rx,dy=(y+2-cy)/ry;d=Math.min(d,dx*dx+dy*dy);}if(d<.85+rnd()*.25)r+=`<rect x="${x}" y="${y}" width="4" height="4"/>`;}
+  return `<svg width="${W}" height="${H}" style="left:${-pad}px;top:-2px">${r}</svg>`;}
+function isle(){const m=S().main,el=$('#isle');
+  if(m==='new'){el.className='isle idle';el.innerHTML='一事一毕 · 写下一件事';return;}
+  el.className='isle';el.innerHTML=m==='detour'?'<span class="tag det">D1</span><span>修网络</span><span class="dim">← 写完报告第 3 节</span><span class="tm">04:07</span><span class="bt">岔路完成</span>'
+    :'<span class="tag">主线</span><span>写完报告第 3 节</span><span class="tm">38:12</span><span class="bt">被打断</span><span class="bt">完成</span>';}
+function widgetHtml(id,fresh){
+  const isMain=id==='main', list=unlocked();
+  const menu=isMain&&menuOpen?`<div class="menu"><div class="hd">组件</div>${list.map(x=>`<div class="it" data-toggle="${x}">${NAME[x]}<small>${hidden[x]?'已收起 · 点击找回':'✓'}</small></div>`).join('')||'<div class="off">还没有解锁别的组件</div>'}
+    ${ORDER.filter(x=>!list.includes(x)).map(x=>`<div class="off">${NAME[x]}<small>未解锁</small></div>`).join('')}<hr><div class="it">回顾</div><div class="it">季节…</div></div>`:'';
+  const head=`<div class="wh" data-drag="${id}"><span>${isMain?mainTitle():NAME[id]}</span><span class="sp"></span>${isMain&&(step>=1)?'<button data-menu title="组件、回顾、季节">⋯</button>':''}<button ${isMain?'title="藏到托盘"':`data-hide="${id}" title="收起（从 ⋯ 找回）"`}>×</button></div>`;
+  let body=isMain?(S().main==='new'?newForm():timer(S().main==='detour')):BODY[id]();
+  if(isMain&&S().hint&&step!==0)body+=`<div class="unlock">${S().hint}</div>`;
+  return `<section class="w${fresh?' fresh':''}" data-id="${id}" style="left:${pos[id][0]}px;top:${pos[id][1]}px;width:${WIDTH[id]}px">${head}<div class="wb">${body}</div>${menu}</section>`;
+}
+function render(){
+  const list=['main',...unlocked().filter(x=>!hidden[x])];
+  const fresh=step>lastStep&&S().unlock?S().unlock:null;
+  desk.querySelectorAll('.w').forEach(e=>e.remove());
+  // 先放主组件，量出高度，再按默认规则把新组件吸附到旁边
+  for(const id of list){
+    if(!pos[id])pos[id]=null;
+  }
+  if(!pos.main)pos.main=HOME.main.slice();
+  for(const id of list){
+    if(!pos[id])pos[id]=[0,0];
+    desk.insertAdjacentHTML('beforeend',widgetHtml(id,id===fresh));
+  }
+  layoutDefaults(list);
+  desk.querySelectorAll('.now').forEach(e=>e.insertAdjacentHTML('afterbegin',blob(e.offsetWidth-4,e.offsetHeight,e.textContent.length*31+7)));
+  desk.querySelectorAll('canvas[data-emb]').forEach(c=>drawEmb(c,+c.dataset.emb));
+  isle();renderSteps();lastStep=step;
+}
+// 没被用户拖过的组件：右列（岔路栈、稍后、放行）贴在主组件右边往下排；下排（纹章、图鉴、坐标）贴在主组件下面往右排
+let placed={};
+function layoutDefaults(list){
+  const el=id=>desk.querySelector(`.w[data-id="${id}"]`);
+  const m=el('main'), mb=[pos.main[0],pos.main[1],m.offsetWidth,m.offsetHeight];
+  let ry=mb[1], rx=mb[0]+mb[2]-1, by=mb[1]+mb[3]-1, bx=mb[0];
+  for(const id of list){ if(id==='main')continue; const e=el(id);
+    if(!placed[id]){
+      if(['stack','later','rules'].includes(id)){pos[id]=[rx,ry];}
+      else{pos[id]=[bx,by];}
+    }
+    e.style.left=pos[id][0]+'px';e.style.top=pos[id][1]+'px';
+    if(['stack','later','rules'].includes(id)&&!placed[id])ry+=e.offsetHeight-1;
+    if(!['stack','later','rules'].includes(id)&&!placed[id])bx+=e.offsetWidth-1;
+  }
+  markSnapped();
+}
+function markSnapped(){const ws=[...desk.querySelectorAll('.w')];const R=e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight];
+  ws.forEach(a=>{const ra=R(a);a.classList.toggle('snapped',ws.some(b=>b!==a&&touch(ra,R(b))));});
+  desk.querySelectorAll('.group-shadow').forEach(x=>x.remove());
+  // 吸附成组的组件共用一个外阴影，看起来像一块面板
+  const groups=[];const seen=new Set();
+  ws.forEach(a=>{if(seen.has(a)||!a.classList.contains('snapped'))return;const g=[a];seen.add(a);for(let i=0;i<g.length;i++)ws.forEach(b=>{if(!seen.has(b)&&touch(R(g[i]),R(b))){seen.add(b);g.push(b);}});groups.push(g);});
+  groups.forEach(g=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;g.forEach(e=>{const r=R(e);x0=Math.min(x0,r[0]);y0=Math.min(y0,r[1]);x1=Math.max(x1,r[0]+r[2]);y1=Math.max(y1,r[1]+r[3]);});
+    desk.insertAdjacentHTML('afterbegin',`<div class="group-shadow" style="left:${x0}px;top:${y0}px;width:${x1-x0}px;height:${y1-y0}px"></div>`);});
+}
+const touch=(a,b)=>{const ov=(p,q,r,s)=>Math.min(p+q,r+s)-Math.max(p,r)>8;
+  return (Math.abs(a[0]+a[2]-1-b[0])<2||Math.abs(b[0]+b[2]-1-a[0])<2)&&ov(a[1],a[3],b[1],b[3])||(Math.abs(a[1]+a[3]-1-b[1])<2||Math.abs(b[1]+b[3]-1-a[1])<2)&&ov(a[0],a[2],b[0],b[2]);};
+
+/* ---------- 拖动 + 边缘吸附 ---------- */
+let drag=null;
+desk.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag]');if(!h||e.target.closest('button'))return;
+  const w=h.closest('.w');drag={id:w.dataset.id,w,dx:e.clientX-w.offsetLeft,dy:e.clientY-w.offsetTop};w.classList.add('dragging');w.setPointerCapture?.(e.pointerId);e.preventDefault();});
+window.addEventListener('pointermove',e=>{if(!drag)return;let x=e.clientX-drag.dx,y=e.clientY-drag.dy;
+  const me=[x,y,drag.w.offsetWidth,drag.w.offsetHeight];desk.querySelectorAll('.snapline').forEach(s=>s.remove());
+  for(const o of desk.querySelectorAll('.w')){if(o===drag.w)continue;const r=[o.offsetLeft,o.offsetTop,o.offsetWidth,o.offsetHeight],T=12;
+    const vOv=me[1]<r[1]+r[3]&&me[1]+me[3]>r[1], hOv=me[0]<r[0]+r[2]&&me[0]+me[2]>r[0];
+    if(vOv&&Math.abs(me[0]-(r[0]+r[2]-1))<T){x=r[0]+r[2]-1;if(Math.abs(y-r[1])<T)y=r[1];}
+    else if(vOv&&Math.abs(me[0]+me[2]-1-r[0])<T){x=r[0]-me[2]+1;if(Math.abs(y-r[1])<T)y=r[1];}
+    if(hOv&&Math.abs(me[1]-(r[1]+r[3]-1))<T){y=r[1]+r[3]-1;if(Math.abs(x-r[0])<T)x=r[0];}
+    else if(hOv&&Math.abs(me[1]+me[3]-1-r[1])<T){y=r[1]-me[3]+1;if(Math.abs(x-r[0])<T)x=r[0];}
+  }
+  drag.w.style.left=x+'px';drag.w.style.top=y+'px';});
+window.addEventListener('pointerup',()=>{if(!drag)return;pos[drag.id]=[drag.w.offsetLeft,drag.w.offsetTop];placed[drag.id]=true;drag.w.classList.remove('dragging');drag=null;markSnapped();});
+
+/* ---------- 点击 ---------- */
+desk.addEventListener('click',e=>{
+  if(e.target.closest('[data-more]')){expand=true;syncCtl();return render();}
+  if(e.target.closest('[data-menu]')){menuOpen=!menuOpen;return render();}
+  const hd=e.target.closest('[data-hide]');if(hd){hidden[hd.dataset.hide]=true;return render();}
+  const tg=e.target.closest('[data-toggle]');if(tg){const id=tg.dataset.toggle;hidden[id]=!hidden[id];menuOpen=false;return render();}
+  const t=e.target.closest('.tok');if(t&&!t.classList.contains('in'))t.parentNode.querySelectorAll('.tok').forEach(x=>x.classList.toggle('on',x===t));
+  if(menuOpen&&!e.target.closest('.menu')){menuOpen=false;render();}
+});
+function renderSteps(){
+  $('#steps').innerHTML=STEPS.map((s,i)=>`<button data-step="${i}" class="${i===step?'on':i<step?'past':''}">${i+1}. ${s.k}<small>${s.d}</small></button>`).join('');
+  $('#rules').innerHTML='<tr><th>组件</th><th>第一次出现的时机</th></tr>'+[['新建主线 → 倒计时','打开就有；点“开始”原地变形'],...ORDER.map(id=>[NAME[id],STEPS.find(s=>s.unlock===id).k])].map((r,i)=>{
+    const on=i===0?step<=1:STEPS[step].unlock===ORDER[i-1];return `<tr class="${on?'cur':''}"><td>${r[0]}</td><td>${r[1]}</td></tr>`;}).join('');
+}
+$('#steps').onclick=e=>{const b=e.target.closest('[data-step]');if(b){step=+b.dataset.step;menuOpen=false;render();}};
+function syncCtl(){document.querySelectorAll('[data-x]').forEach(b=>b.classList.toggle('on',+b.dataset.x===+expand));
+  document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===document.documentElement.dataset.season));}
+document.querySelector('.ph').addEventListener('click',e=>{const s=e.target.closest('[data-s]'),x=e.target.closest('[data-x]');
+  if(s){document.documentElement.dataset.season=s.dataset.s;}
+  if(x){expand=x.dataset.x==='1';}
+  if(e.target.id==='reset'){pos={};placed={};hidden={};}
+  if(s||x||e.target.id==='reset'){syncCtl();lastStep=step;render();}});
+
+/* ---------- 抖动纹章（同 05） ---------- */
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function drawEmb(cv,seed){const L=44,c=document.createElement('canvas');c.width=c.height=L;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,L,L);g.translate(L/2,L/2);
+  const R=L*.38,P=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r];const gr=g.createRadialGradient(0,0,0,0,0,R);gr.addColorStop(0,'rgba(0,0,0,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,R,0,7);g.fill();
+  g.strokeStyle='#000';const w=.25+seed*.06;for(let k=0;k<6;k++){const a=k*Math.PI/3-Math.PI/2+seed*.2;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(...P(a-w,R*1.2),...P(a+w,R*1.2),0,0);g.stroke();}
+  const d=g.getImageData(0,0,L,L).data;cv.width=cv.height=L;const o=cv.getContext('2d'),out=o.createImageData(L,L),H=h=>h.replace('#','').match(/\w\w/g).map(x=>parseInt(x,16));
+  const INK=H(css('--ink')),PAP=H(css('--paper')),A=H(css('--acc')),A2=H(css('--acc2'));
+  for(let y=0;y<L;y++)for(let x=0;x<L;x++){const i=(y*L+x)*4,on=d[i]/255<(BAYER[(y%4)*4+x%4]+.5)/16,rr=Math.hypot(x-L/2,y-L/2);let col=on?INK:PAP;if(on&&rr>R*.86)col=A2;if(on&&rr<3)col=A;out.data.set([...col,255],i);}
+  o.putImageData(out,0,0);}
+
+const qp=new URLSearchParams(location.search);
+document.documentElement.dataset.season=qp.get('season')||'s3';
+expand=qp.get('expand')==='1';step=Math.min(STEPS.length-1,+(qp.get('step')||0));
+if(qp.get('menu'))menuOpen=true;
+syncCtl();render();
+</script>
+</body>
+</html>

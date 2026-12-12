@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>调性 02 · 仪器感</title>
+<style>
+:root{
+  --page:#d9dce1; --bg:#eceef1; --ink:#0e0f11; --mute:#7a808a; --hair:#b8bdc5;
+  --is-bg:#0e0f11; --is-ink:#eceef1; --is-tag:#eceef1; --is-tagink:#0e0f11; --is-btn:#24272c; --is-tagline:transparent;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{width:1320px;margin:0 auto;padding:56px 0 72px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px;border-bottom:1px solid var(--hair);padding-bottom:26px}
+.no{font:11px/1 var(--mono);letter-spacing:.2em;color:var(--mute)}
+h1{font:300 40px "Microsoft YaHei UI",sans-serif;letter-spacing:.04em;margin:14px 0 0}
+h1 small{font:12px var(--mono);letter-spacing:.14em;color:var(--mute);margin-left:16px;vertical-align:middle}
+.spec{margin-top:18px;font-size:13px;line-height:1.9;color:#4a4f57;max-width:840px}
+.spec em{font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--ink);display:inline-block;width:88px}
+button{font:12px var(--mono);letter-spacing:.1em;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:0;cursor:pointer}
+.isles{display:flex;gap:28px;align-items:center;margin:0 0 28px;padding:22px 26px;border:1px solid var(--hair);background:var(--bg)}
+.isles .lab{font:10px var(--mono);color:var(--mute);letter-spacing:.14em;margin-right:-14px}
+.isle{display:inline-flex;align-items:center;gap:8px;background:var(--is-bg);color:var(--is-ink);border-radius:999px;padding:7px 8px 7px 14px;font-size:13px;box-shadow:0 8px 22px rgba(14,15,17,.18);transition:opacity .4s}
+.isle .tag{background:var(--is-tag);color:var(--is-tagink);border:1px solid var(--is-tagline);border-radius:999px;padding:2px 8px;font:11px var(--mono);letter-spacing:.06em}
+.isle .sub{color:#8c929b;font-size:12px}
+.isle .t{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.isle .b{background:var(--is-btn);border-radius:999px;padding:3px 10px;font-size:12px}
+.isle.det{--is-bg:#2b2e33;--is-tag:transparent;--is-tagink:#eceef1;--is-tagline:#eceef1}
+.isles.demo .isle{opacity:.25}.isles.demo .isle.cur{opacity:1}
+.note{margin-left:auto;font:10px var(--mono);letter-spacing:.1em;color:var(--mute)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.scr{position:relative;background:var(--bg);border:1px solid var(--hair)}
+.scr.wide{grid-column:span 2}
+.scr svg{display:block;width:100%;height:auto}
+.cap{position:absolute;right:18px;top:16px;font:10px var(--mono);color:var(--mute);letter-spacing:.12em}
+.cap i{font-style:normal;padding:1px 6px;border:1px solid var(--hair);margin-left:6px}
+.cap i.fang{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* 角标：每块屏幕四角的定位十字 */
+.scr:before,.scr:after{content:"";position:absolute;width:9px;height:9px;border:0 solid var(--ink)}
+.scr:before{left:-1px;top:-1px;border-left-width:1px;border-top-width:1px}
+.scr:after{right:-1px;bottom:-1px;border-right-width:1px;border-bottom-width:1px}
+.m{font-family:var(--mono);font-size:11px;fill:var(--ink);letter-spacing:.04em}
+.mm{font-family:var(--mono);font-size:10px;fill:var(--mute);letter-spacing:.08em}
+.big{font-family:var(--mono);fill:var(--ink);font-variant-numeric:tabular-nums}
+.h{font:300 20px "Microsoft YaHei UI",sans-serif;fill:var(--ink)}
+.q{font:300 26px "Microsoft YaHei UI",sans-serif;fill:var(--ink)}
+.l{font:13px "Microsoft YaHei UI",sans-serif;fill:var(--ink)}
+.s{font:12px "Microsoft YaHei UI",sans-serif;fill:var(--mute)}
+.inv{fill:var(--bg)}
+.hair{stroke:var(--hair);stroke-width:1;fill:none}
+/* 动效：打字机一格一格出现 */
+.on .type{animation:type .9s var(--d,0s) steps(18) both}
+.on .fade{animation:fade .5s var(--d,0s) steps(4) both}
+.on .draw{stroke-dasharray:1;animation:draw 1s var(--d,0s) steps(24) both}
+.on .snap{animation:snap .7s var(--d,0s) steps(6) both}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes fade{from{opacity:0}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes snap{from{transform:translate(var(--sx,0px),var(--sy,0px))}}
+/* 专注中：只有读数的光标在闪，1.6 秒一次 */
+.blink{animation:blink 1.6s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="no">TONE 02 / 04 · 一事一毕 UI 调性</div>
+      <h1>仪器感 · 冷静、精确、安静<small>INSTRUMENT</small></h1>
+      <div class="spec">
+        <em>PALETTE</em>冷灰纸 #ECEEF1 + 墨黑 #0E0F11 + 发丝灰 #B8BDC5。几乎无色：“需要你按”的地方用反白黑块，不用彩色。<br>
+        <em>SIGNATURE</em>准星读数：专注被画成一张“时间 × 离主线几层”的坐标图，十字准星永远停在“你现在在哪”，旁边是读数 T+26:22 · D3。纹章是一张极坐标仪表。<br>
+        <em>QUIET MODE</em>专注中只有读数后的光标在闪；文字和线像打字机一样一格一格出现，只在切换、回程、小结时出现一次。
+      </div>
+    </div>
+    <button id="play">▶ 演示 RUN</button>
+  </div>
+
+  <div class="isles" id="isles">
+    <span class="lab">ISLAND · 主线态</span>
+    <div class="isle" id="isMain"><span class="tag">MAIN</span><span>写完报告第 3 节</span><span class="t">18:38</span><span class="b">被打断</span><span class="b">完成</span><span class="b">–</span></div>
+    <span class="lab">岔路态</span>
+    <div class="isle det" id="isDet"><span class="tag">D3/3</span><span>搜索论坛</span><span class="sub">← 查报错代码</span><span class="t">04:12</span><span class="b">被打断</span><span class="b">岔路完成</span><span class="b">–</span></div>
+    <span class="note">SHAPE · SIZE · LAYOUT UNCHANGED</span>
+  </div>
+
+  <div class="grid">
+    <div class="scr" id="s1"><div class="cap">01 主线页<i>收</i></div>
+    <svg viewBox="0 0 648 420">
+      <text x="36" y="44" class="mm">REMAIN / 剩余</text>
+      <text x="32" y="98" class="big" font-size="54">18:38</text>
+      <text x="36" y="120" class="mm">BOX 45′ · START 14:12</text>
+      <text x="268" y="44" class="mm">MAIN / 主线</text>
+      <text x="268" y="74" class="h">写完报告第 3 节</text>
+      <text x="268" y="98" class="s">稍后 ×3　·　搁置 ×1</text>
+      <g id="plot1"></g>
+      <rect x="350" y="380" width="92" height="28" fill="var(--ink)"/><text x="396" y="398" text-anchor="middle" class="l inv">完成主线</text>
+      <text x="458" y="398" class="l">[ 我被打断了 ]</text>
+      <text x="560" y="398" class="l">[ 暂停 ]</text>
+      <text x="36" y="398" class="mm">ALT+B 登记岔路 · 置换额度 OK</text>
+    </svg></div>
+
+    <div class="scr" id="s2"><div class="cap">02 切换提问<i>收</i></div>
+    <svg viewBox="0 0 648 420">
+      <text x="36" y="56" class="m type">&gt; SWITCH　　zhihu.com</text>
+      <text x="36" y="78" class="m type" style="--d:.5s">&gt; LAYER　　 D3 / 搜索论坛</text>
+      <text x="36" y="100" class="m type" style="--d:1s">&gt; OFF MAIN　10′ 12″<tspan class="blink">_</tspan></text>
+      <text x="36" y="160" class="q type" style="--d:1.5s">这一步属于「搜索论坛」吗？</text>
+      <g class="fade" style="--d:2.2s">
+        <rect x="36" y="196" width="330" height="40" fill="var(--ink)"/>
+        <text x="50" y="221" class="m inv">1</text><text x="74" y="221" class="l inv">返回</text><text x="352" y="221" text-anchor="end" class="m inv">ESC</text>
+      </g>
+      <g class="fade" style="--d:2.35s"><line x1="36" y1="284" x2="366" y2="284" class="hair"/>
+        <text x="50" y="266" class="m">2</text><text x="74" y="266" class="l">属于，继续</text><text x="352" y="266" text-anchor="end" class="mm">ENTER</text></g>
+      <g class="fade" style="--d:2.5s"><line x1="36" y1="330" x2="366" y2="330" class="hair"/>
+        <text x="50" y="312" class="m">3</text><text x="74" y="312" class="l">这是突发情况</text><text x="352" y="312" text-anchor="end" class="mm">3</text></g>
+      <text x="36" y="392" class="mm">记到稍后 · ALT+L</text>
+      <!-- 准星锁定那个新标签页 -->
+      <g transform="translate(500 210)">
+        <rect x="-96" y="-58" width="192" height="116" class="hair"/>
+        <line x1="-96" y1="-32" x2="96" y2="-32" class="hair"/>
+        <rect x="-88" y="-52" width="54" height="16" class="hair"/><rect x="-28" y="-52" width="76" height="16" fill="var(--ink)"/>
+        <text x="10" y="-40" text-anchor="middle" class="mm" style="fill:var(--bg);font-size:9px">zhihu.com</text>
+        <g fill="var(--hair)"><rect x="-80" y="-18" width="120" height="5"/><rect x="-80" y="-4" width="160" height="5"/><rect x="-80" y="10" width="140" height="5"/><rect x="-80" y="24" width="96" height="5"/></g>
+        <g class="snap" style="--sx:-60px;--sy:50px;--d:.3s">
+          <circle cx="1" cy="-44" r="26" fill="none" stroke="var(--ink)"/>
+          <path d="M1 -78 V-62 M1 -26 V-10 M-33 -44 H-17 M19 -44 H35" stroke="var(--ink)"/>
+        </g>
+        <text x="-96" y="80" class="mm">TARGET zhihu.com · 0.6s</text>
+      </g>
+    </svg></div>
+
+    <div class="scr" id="s3"><div class="cap">03 回程 · 断点<i class="fang">放</i></div>
+    <svg viewBox="0 0 648 420">
+      <text x="36" y="44" class="mm">RETURN · D3 → D0 · Δ 10′22″</text>
+      <text x="36" y="80" class="mm type" style="--d:.9s">断点 / BREAKPOINT</text>
+      <text x="36" y="112" class="h type" style="--d:1.1s">写到 3.2 的第二段，下一步补数据表</text>
+      <g class="fade" style="--d:1.9s"><rect x="36" y="132" width="96" height="30" fill="var(--ink)"/><text x="84" y="152" text-anchor="middle" class="l inv">好，继续</text>
+      <text x="146" y="152" class="l">[ 改断点 ]</text></g>
+      <g id="plot3"></g>
+    </svg></div>
+
+    <div class="scr" id="s4"><div class="cap">04 一轮小结 · 分享图<i class="fang">放</i></div>
+    <svg viewBox="0 0 648 420">
+      <g id="polar4" transform="translate(196 222)"></g>
+      <text x="400" y="66" class="mm">S1 纹样 · 2026-12-11</text>
+      <text x="400" y="88" class="mm">TOTAL</text>
+      <text x="396" y="138" class="big type" font-size="46" style="--d:.8s">2:05:00</text>
+      <g class="fade" style="--d:1.4s">
+        <line x1="400" y1="158" x2="612" y2="158" class="hair"/>
+        <text x="400" y="182" class="mm">MAIN</text><text x="612" y="182" text-anchor="end" class="m">3</text>
+        <line x1="400" y1="194" x2="612" y2="194" class="hair"/>
+        <text x="400" y="218" class="mm">DETOUR</text><text x="612" y="218" text-anchor="end" class="m">7</text>
+        <line x1="400" y1="230" x2="612" y2="230" class="hair"/>
+        <text x="400" y="254" class="mm">RETURN</text><text x="612" y="254" text-anchor="end" class="m">6</text>
+        <line x1="400" y1="266" x2="612" y2="266" class="hair"/>
+        <text x="400" y="290" class="mm">MAX DEPTH</text><text x="612" y="290" text-anchor="end" class="m">3</text>
+        <line x1="400" y1="302" x2="612" y2="302" class="hair"/>
+      </g>
+      <text x="400" y="340" class="l" letter-spacing="4">岔路成纹，归途成章</text>
+      <text x="400" y="376" class="l">[ 保存分享图 ]</text>
+    </svg></div>
+
+    <div class="scr wide" id="s5"><div class="cap">05 图鉴 · 换季<i class="fang">放</i></div>
+    <svg viewBox="0 0 1320 380" id="dex">
+      <text x="40" y="48" class="mm">S1 纹样 · WEEK 50 · 12/07 – 12/13 · 示例数据</text>
+      <text x="40" y="86" class="h" font-size="26">这一周的七张读数</text>
+      <text x="1280" y="48" text-anchor="end" class="mm">换季 = 换一种画法；坐标数据不变，旧季的纹章永久保留</text>
+      <text x="1280" y="86" text-anchor="end" class="m">FOCUS 6:40:00 · DETOUR 12 · RETURN 10</text>
+    </svg></div>
+  </div>
+</div>
+<script>
+const ns='http://www.w3.org/2000/svg';
+function el(t,a,p,txt){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);if(txt!=null)e.textContent=txt;return e;}
+// 坐标图：x = 时间(0–45′)，y = 离主线几层
+function plot(g,o){
+  const X=m=>120+m*480/45, Y=[o.y0,o.y0-o.gap*1.3,o.y0-o.gap*2.3,o.y0-o.gap*3.3];
+  const names=['主线','修网络','查报错代码','搜索论坛'];
+  names.forEach((n,i)=>{el('line',{x1:116,x2:604,y1:Y[i],y2:Y[i],class:'hair','stroke-dasharray':'1 4'},g);el('text',{x:108,y:Y[i]+4,'text-anchor':'end',class:i===3&&!o.back?'l':'s'},g,n);});
+  for(let m=0;m<=45;m+=5){el('line',{x1:X(m),x2:X(m),y1:o.y0+8,y2:o.y0+(m%15?12:16),stroke:'var(--ink)'},g);if(m%15===0)el('text',{x:X(m),y:o.y0+30,'text-anchor':'middle',class:'mm'},g,m+'′');}
+  const now=26.37;
+  let d=`M${X(0)} ${Y[0]} H${X(16)} V${Y[1]} H${X(19)} V${Y[2]} H${X(23)} V${Y[3]} H${X(now)}`;
+  if(o.back)d+=` V${Y[0]}`;
+  el('path',{d:'M'+X(now)+' '+Y[0]+' H'+X(45),fill:'none',stroke:'var(--mute)','stroke-dasharray':'4 4'},g);
+  el('path',{d,fill:'none',stroke:'var(--ink)','stroke-width':1.6,pathLength:1,class:'draw',style:'--d:.2s'},g);
+  // 搁置：主线上的空心小方块
+  el('rect',{x:X(7.5)-3.5,y:Y[0]-3.5,width:7,height:7,fill:'var(--bg)',stroke:'var(--ink)'},g);
+  el('text',{x:X(7.5)+8,y:Y[0]-8,class:'mm'},g,'查资料 · 搁置');
+  // 准星
+  const cx=X(now),cy=o.back?Y[0]:Y[3];
+  const c=el('g',{class:'snap',style:o.back?'--sy:'+(Y[3]-Y[0])+'px;--d:1s':'--sx:-40px;--d:1s'},g);
+  el('line',{x1:cx,x2:cx,y1:Y[3]-26,y2:o.y0+8,stroke:'var(--ink)','stroke-width':.6,'stroke-dasharray':'2 3'},c);
+  el('line',{x1:116,x2:604,y1:cy,y2:cy,stroke:'var(--ink)','stroke-width':.6,'stroke-dasharray':'2 3'},c);
+  el('circle',{cx,cy,r:9,fill:'none',stroke:'var(--ink)'},c);
+  el('rect',{x:cx-2.5,y:cy-2.5,width:5,height:5,fill:'var(--ink)'},c);
+  const bx=cx+16,by=cy-46;
+  const r=el('g',{class:'fade',style:'--d:1.6s'},g);
+  el('rect',{x:bx,y:by,width:172,height:38,fill:'var(--bg)',stroke:'var(--ink)'},r);
+  el('text',{x:bx+10,y:by+16,class:'m'},r,o.back?'T+26:22  D0  主线':'T+26:22  D3');
+  const t=el('text',{x:bx+10,y:by+30,class:'mm'},r,o.back?'已收回 3 层 · 断点已存':'搜索论坛 · 离主线 10′');
+  if(!o.back){el('tspan',{class:'blink'},t,' ▍');}
+}
+plot(document.getElementById('plot1'),{y0:330,gap:42});
+plot(document.getElementById('plot3'),{y0:350,gap:40,back:true});
+// 极坐标纹章（第一季骨架：岔路 = 出去再回来的一瓣，6 向复制）
+function petals(R,arms,spec,rot){let d='';const P=(a,r)=>(Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1);
+  for(let k=0;k<arms;k++){const a=k*2*Math.PI/arms-Math.PI/2+(rot||0);for(const [L,w] of spec){const r=L*R*1.32;d+='M0,0 C'+P(a-w,r)+' '+P(a+w,r)+' 0,0 ';}}return d;}
+function polar(g,R,spec,rot,full){
+  [1,.75,.5,.25].forEach(f=>el('circle',{r:R*f,class:'hair'},g));
+  if(full)for(let a=0;a<360;a+=5){const L=a%30?5:11,ra=a*Math.PI/180;el('line',{x1:Math.cos(ra)*R,y1:Math.sin(ra)*R,x2:Math.cos(ra)*(R+L),y2:Math.sin(ra)*(R+L),stroke:'var(--ink)','stroke-width':.8},g);
+    if(a%60===0)el('text',{x:Math.cos(ra-Math.PI/2)*(R+24),y:Math.sin(ra-Math.PI/2)*(R+24)+3,'text-anchor':'middle',class:'mm'},g,String(a).padStart(3,'0'));}
+  el('path',{d:`M${-R-8} 0 H${R+8} M0 ${-R-8} V${R+8}`,stroke:'var(--ink)','stroke-width':.5,'stroke-dasharray':'2 3'},g);
+  if(spec){const at={d:petals(R,6,spec,rot),fill:'none',stroke:'var(--ink)','stroke-width':full?1:.8};if(full){at.pathLength=1;at.class='draw';at.style='--d:.3s';}el('path',at,g);
+    for(let k=0;k<6;k++){const a=k*Math.PI/3-Math.PI/2+(rot||0);const r=spec[0][0]*R*.98;el('rect',{x:Math.cos(a)*r-2,y:Math.sin(a)*r-2,width:4,height:4,fill:'var(--ink)'},g);}}
+  el('rect',{x:-3,y:-3,width:6,height:6,fill:'var(--ink)'},g);
+}
+polar(document.getElementById('polar4'),140,[[.98,.30],[.72,.46],[.46,.62],[.3,.9]],0,true);
+const dex=document.getElementById('dex');
+const days=[['MON','12/07',[[.95,.32],[.6,.5]],0,'1:20','3'],['TUE','12/08',[[.9,.4],[.7,.3],[.4,.7]],.2,'1:45','4'],['WED','12/09',[[.98,.28],[.5,.6]],.4,'1:30','2'],['THU','12/10',null,0,'0:00','0'],['FRI','12/11',[[.98,.30],[.72,.46],[.46,.62],[.3,.9]],0,'2:05','7',1],['SAT','12/12',null,0,'—','—'],['SUN','12/13',null,0,'—','—']];
+days.forEach((d,i)=>{const x0=40+i*177.1,w=177.1,today=d[6];
+  const g=el('g',{class:'fade',style:'--d:'+(.2+i*.12)+'s'},dex);
+  el('line',{x1:x0,x2:x0,y1:116,y2:350,class:'hair'},g);
+  if(today)el('rect',{x:x0,y:116,width:w,height:26,fill:'var(--ink)'},g);
+  el('text',{x:x0+12,y:134,class:'m',style:today?'fill:var(--bg)':''},g,d[0]+'  '+d[1]+(today?'  NOW':''));
+  const p=el('g',{transform:`translate(${x0+w/2} 232)`},g);polar(p,48,d[2],d[3],false);
+  el('text',{x:x0+12,y:322,class:'mm'},g,'FOCUS');el('text',{x:x0+w-12,y:322,'text-anchor':'end',class:'m'},g,d[4]);
+  el('text',{x:x0+12,y:342,class:'mm'},g,'DETOUR');el('text',{x:x0+w-12,y:342,'text-anchor':'end',class:'m'},g,d[5]);
+});
+el('line',{x1:1280,x2:1280,y1:116,y2:350,class:'hair'},dex);el('line',{x1:40,x2:1280,y1:116,y2:116,class:'hair'},dex);el('line',{x1:40,x2:1280,y1:350,y2:350,class:'hair'},dex);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const isles=document.getElementById('isles'),isM=document.getElementById('isMain'),isD=document.getElementById('isDet');
+function isle(w){isles.classList.add('demo');isM.classList.toggle('cur',w==='main');isD.classList.toggle('cur',w==='det');}
+async function show(id,ms){const s=document.getElementById(id);s.scrollIntoView({behavior:'smooth',block:'center'});await sleep(450);s.classList.remove('on');void s.offsetWidth;s.classList.add('on');await sleep(ms);}
+let busy=false;
+document.getElementById('play').onclick=async()=>{if(busy)return;busy=true;
+  isle('main');setTimeout(()=>isle('det'),900);await show('s1',3000);
+  await show('s2',3400);isle('main');await show('s3',3000);await show('s4',3000);await show('s5',2400);
+  isles.classList.remove('demo');window.scrollTo({top:0,behavior:'smooth'});busy=false;};
+</script>
+</body>
+</html>

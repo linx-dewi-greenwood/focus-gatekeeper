@@ -3,23 +3,27 @@
 <head>
   <meta charset="utf-8">
   <title>一事一毕 · 安装浏览器扩展</title>
+  <link rel="stylesheet" href="../../extension/theme.css">
   <link rel="stylesheet" href="../../extension/popup.css">
   <style>
     body { width: auto; }
     main { padding: 20px 22px; max-width: 560px; }
-    .lead { color: #6b6558; font-size: 13px; margin: -4px 0 14px; }
-    .status { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; background: #fff7ed; border: 1px solid #fed7aa; }
-    .status.ok { background: #ecfdf3; border-color: #abefc6; }
-    .status .dot { width: 9px; height: 9px; border-radius: 50%; background: #c2410c; flex: none; }
-    .status.ok .dot { background: #1f6f5c; }
-    ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
-    ol > li { counter-increment: s; background: #fff; border: 1px solid #d6d2c6; border-radius: 10px; padding: 10px 12px 10px 42px; position: relative; font-size: 13px; }
-    ol > li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 20px; height: 20px; border-radius: 50%; background: #1d2321; color: #fff; font-size: 12px; display: grid; place-items: center; }
+    .lead { color: var(--ink-soft); font-size: 13px; margin: -4px 0 14px; }
+    .status { display: flex; align-items: center; gap: 8px; border-radius: var(--radius); padding: 9px 12px; margin-bottom: 14px; font-size: 13px; background: var(--surface); border: var(--line) dashed var(--ink); }
+    .status.ok { border-style: solid; box-shadow: inset 0 0 0 var(--line) var(--ink); }
+    .status .dot { width: 9px; height: 9px; background: var(--acc); flex: none; }
+    .status.ok .dot { background: var(--acc2); }
+    ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 8px; }
+    ol > li { counter-increment: s; background: var(--surface); border: var(--line) solid var(--hair); border-radius: var(--radius); padding: 10px 12px 10px 42px; position: relative; font-size: 13px; }
+    ol > li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 20px; height: 20px; border: var(--line) solid var(--ink); color: var(--ink); font: 12px var(--font-mono); display: grid; place-items: center; }
     ol > li b { font-size: 14px; }
-    .path { font: 12px/1.4 Consolas, monospace; background: #f3f1ea; border-radius: 6px; padding: 6px 8px; margin-top: 6px; word-break: break-all; user-select: all; }
+    .path { font: 12px/1.4 var(--font-mono); background: var(--paper); border: var(--line) dashed var(--hair); border-radius: var(--radius); padding: 6px 8px; margin-top: 6px; word-break: break-all; user-select: all; }
     .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .note { font-size: 12px; color: #6b6558; margin-top: 14px; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .note { font-size: 12px; color: var(--ink-soft); margin-top: 14px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; border: 0; }
+    details { margin-top: 14px; font-size: 12px; color: var(--ink-soft); }
+    details summary { cursor: pointer; }
+    details input { flex: 1; min-width: 0; font: 12px var(--font-mono); padding: 6px 8px; border: var(--line) solid var(--hair); border-radius: var(--radius); background: var(--surface); }
   </style>
 </head>
 <body>
@@ -29,10 +33,12 @@
 
   <div id="status" class="status"><span class="dot"></span><span id="statusText">还没检测到扩展</span></div>
 
-  <div class="tabs">
+  <div class="tabs" id="tabs">
     <button class="chip on" data-b="edge">我用 Edge</button>
     <button class="chip" data-b="chrome">我用 Chrome</button>
+    <button class="chip" data-b="other">其他浏览器</button>
   </div>
+  <div class="muted" id="unsupported" hidden></div>
 
   <ol>
     <li><b>打开浏览器的扩展页面</b>
@@ -57,6 +63,14 @@
 
   <p class="note">浏览器偶尔会提示“关闭开发人员模式扩展”，选<b>保留</b>即可；这是因为扩展没有上架商店，不影响使用。<br>
     以后想再看这个说明：右下角托盘图标右键 →“安装浏览器扩展…”。</p>
+  <details>
+    <summary>高级：中控没开时，浏览器没能自动把它打开？</summary>
+    <p>只要中控开着，任何 Chromium 内核浏览器里的扩展都能连上它，这一项一般不用管。
+      “中控没开时由浏览器自动打开它”靠注册表登记：Chrome、Edge、Brave 已经自动登记好；其他浏览器没生效时，
+      查到它读取的 NativeMessagingHosts 注册表位置后填在这里（只支持 HKCU 开头的位置）。</p>
+    <div class="row"><input id="hostRoot" placeholder="HKCU\Software\浏览器名\NativeMessagingHosts"><button class="btn" id="saveRoot">登记</button></div>
+    <div class="muted" id="rootMsg"></div>
+  </details>
   <div class="row"><button class="btn" id="close">先关掉，稍后再装</button></div>
 </main>
 <script>
@@ -65,17 +79,62 @@
     edge: { page: '打开 Edge 扩展页', hint: '如果没反应，在 Edge 地址栏输入 edge://extensions 回车。', dev: '在页面左下角（窄窗口时在左侧菜单最下面）。', load: '点“加载解压缩的扩展”，选中这个文件夹' },
     chrome: { page: '打开 Chrome 扩展页', hint: '如果没反应，在 Chrome 地址栏输入 chrome://extensions 回车。', dev: '在页面右上角。', load: '点“加载未打包的扩展程序”，选中这个文件夹' }
   };
-  let browser = 'edge';
+  // 其他 Chromium 内核浏览器（360、QQ、Vivaldi、Opera …）：步骤和 Chrome 一样，只是按钮叫法各家略有不同
+  const other = name => ({
+    page: `打开 ${name} 扩展页`,
+    hint: `如果没反应，在 ${name} 地址栏输入 chrome://extensions 回车；有的浏览器要从菜单 →“扩展”→“管理扩展”进入。`,
+    dev: '通常在扩展页的右上角或左下角，叫“开发者模式”或“开发人员模式”。',
+    load: '点“加载已解压的扩展程序”（各浏览器叫法略有不同），选中这个文件夹'
+  });
+  TEXT.other = { ...other('浏览器'), page: '' };
+  let browser = 'edge', found = []; // found：检测到的 Chromium 内核浏览器 { name, exe, proc, extPage }
   function pick(b) {
     browser = b;
     document.querySelectorAll('[data-b]').forEach(x => x.classList.toggle('on', x.dataset.b === b));
-    document.getElementById('openPage').textContent = TEXT[b].page;
-    document.getElementById('pageHint').textContent = TEXT[b].hint;
-    document.getElementById('devHint').textContent = TEXT[b].dev;
-    document.getElementById('loadLabel').textContent = TEXT[b].load;
+    const det = found.find(x => x.exe === b);
+    const t = det ? (det.proc === 'msedge' ? TEXT.edge : /google chrome/i.test(det.name) ? TEXT.chrome : other(det.name)) : TEXT[b];
+    const btn = document.getElementById('openPage');
+    btn.textContent = t.page;
+    btn.hidden = !t.page;
+    document.getElementById('pageHint').textContent = t.hint;
+    document.getElementById('devHint').textContent = t.dev;
+    document.getElementById('loadLabel').textContent = t.load;
   }
-  document.querySelectorAll('[data-b]').forEach(x => x.onclick = () => pick(x.dataset.b));
-  document.getElementById('openPage').onclick = () => B.setup(browser);
+  // 检测电脑上装的浏览器：每个 Chromium 内核的一个按钮；检测不到时保留默认的 Edge / Chrome
+  async function loadBrowsers() {
+    const r = await B.setup('browsers').catch(() => null);
+    const list = r?.list || [];
+    found = list.filter(b => b.chromium);
+    const others = list.filter(b => !b.chromium).map(b => b.name);
+    if (others.length) {
+      const el = document.getElementById('unsupported');
+      el.textContent = `${others.join('、')} 不是 Chromium 内核，暂时装不了这个扩展。`;
+      el.hidden = false;
+    }
+    if (r?.hostRoots?.length) document.getElementById('rootMsg').textContent = '已登记：' + r.hostRoots.join('；');
+    if (!found.length) return;
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = '';
+    for (const b of found) {
+      const el = document.createElement('button');
+      el.className = 'chip';
+      el.dataset.b = b.exe;
+      el.textContent = '我用 ' + b.name.replace(/^(Google|Microsoft) /, '');
+      tabs.append(el);
+    }
+    tabs.insertAdjacentHTML('beforeend', '<button class="chip" data-b="other">其他浏览器</button>');
+    bindTabs();
+    pick((found.find(b => b.proc === 'msedge') || found[0]).exe);
+  }
+  function bindTabs() { document.querySelectorAll('[data-b]').forEach(x => x.onclick = () => pick(x.dataset.b)); }
+  bindTabs();
+  loadBrowsers();
+  document.getElementById('openPage').onclick = () =>
+    found.some(b => b.exe === browser) ? B.setup({ type: 'openExt', exe: browser }) : B.setup(browser);
+  document.getElementById('saveRoot').onclick = async () => {
+    const r = await B.setup({ type: 'hostRoot', root: document.getElementById('hostRoot').value });
+    document.getElementById('rootMsg').textContent = r?.ok ? '已登记：' + r.roots.join('；') + '。重启一下浏览器再试。' : (r?.error || '登记失败');
+  };
   document.getElementById('openFolder').onclick = () => B.setup('openFolder');
   document.getElementById('close').onclick = () => B.setup('close');
   document.getElementById('copyPath').onclick = async e => {
