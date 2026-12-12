@@ -169,7 +169,8 @@ body.hub .big { font-size: var(--fs-5); }
 /* 回顾：今日纹章 / 本周图鉴 / 每天专注 */
 canvas.px { image-rendering: pixelated; display: block; }
 .embw { display: flex; gap: 16px; height: 100%; }
-.embw canvas { flex: none; margin: 2px 0 0 -4px; }
+.embw canvas { flex: none; margin: 2px 0 0 -4px; align-self: flex-start; aspect-ratio: 1; } /* 不被 flex 拉高：纹章永远是正圆 */
+.wd canvas { aspect-ratio: 1; height: auto; }
 .embs { flex: 1; min-width: 110px; display: flex; flex-direction: column; }
 .tot { font: 300 var(--fs-4)/1.1 var(--font-mono); margin: 2px 0 8px; }
 .kv { display: flex; justify-content: space-between; border-top: var(--line) solid var(--ink); padding: 4px 0; }
@@ -295,6 +296,9 @@ body:not(.hub) .adesk { display: flex; flex-direction: column; gap: 8px; }
 .aw .wh { display: flex; align-items: center; gap: 2px; padding: 7px 4px 6px 14px; border-bottom: var(--line) dashed var(--hair); font: 700 13px var(--font-sans); }
 .aw .wh .sp { flex: 1; }
 .aw .wh[data-drag] { cursor: grab; }
+.aw .wh .segt { margin-right: 6px; font-weight: 400; } /* 和回顾页标题栏同一个“专注 / 回顾”切换 */
+.aw .wh .segt button { color: var(--ink); }
+.aw .wh .segt button.on { color: var(--paper); }
 .aw .wh .ib { width: 26px; height: 22px; font-size: 14px; color: var(--ink); }
 body.hub .aw .wmain { -webkit-app-region: drag; }
 body.hub .aw .wmain button { -webkit-app-region: no-drag; }

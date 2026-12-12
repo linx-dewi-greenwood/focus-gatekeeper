@@ -428,8 +428,7 @@ function autoMenu() {
     ${UNLOCK_UI.map(k => isUnlocked(k)
       ? `<div data-toggle="${k}">${NAMES[k]}<small>${L.hidden.includes(k) ? '已收起 · 找回' : '✓'}</small></div>`
       : `<div class="off">${NAMES[k]}<small>${UNLOCK_WHEN[k]}</small></div>`).join('')}
-    <hr><div data-view="review">回顾<small>今日 · 本周</small></div>
-    <div data-act="expand">总是展开设置<small>${L.expand ? '✓' : ''}</small></div>
+    <hr><div data-act="expand">总是展开设置<small>${L.expand ? '✓' : ''}</small></div>
     ${swatches(T)}
   </div>`;
 }
@@ -473,7 +472,7 @@ function renderAuto(moment) {
     const changed = (moment && FLASH_ON[moment].includes(id)) || fresh;
     const title = main ? (f ? (ds.length ? '主线 · 岔路中' : '主线') : '新建主线') : NAMES[id];
     const ctl = main
-      ? `${hasMenu ? '<button class="ib" data-act="menu" title="组件、回顾、季节">⋯</button>' : ''}${IS_HUB ? '<button class="ib" data-win="close" title="藏到托盘">×</button>' : ''}`
+      ? `${hasMenu ? '<span class="segt"><button data-view="focus" class="on">专注</button><button data-view="review">回顾</button></span><button class="ib" data-act="menu" title="组件、配色">⋯</button>' : ''}${IS_HUB ? '<button class="ib" data-win="close" title="藏到托盘">×</button>' : ''}`
       : `<button class="ib" data-hide="${id}" title="收起（从 ⋯ 找回）">×</button>`;
     return `<section class="w aw" data-id="${id}" style="${IS_HUB ? `width:${AUTO_W[id]}px` : ''}">
       <div class="wh${main ? ' wmain' : ''}"${!main && IS_HUB ? ' data-drag="1"' : ''}><span>${title}</span><span class="sp"></span>${ctl}</div>
@@ -483,7 +482,7 @@ function renderAuto(moment) {
   prevIds = ids;
   inkNow();
   drawCanvases();
-  if (IS_HUB) placeAuto(ids);
+  if (IS_HUB) { placeAuto(ids); watchAutoSizes(); }
 }
 // 摆放：用户拖过的组件在原位；没拖过的按默认吸附——岔路栈 / 稍后 / 放行贴主组件右边往下排，纹章 / 图鉴 / 坐标贴下边往右排
 function placeAuto(ids) {
@@ -505,7 +504,32 @@ function placeAuto(ids) {
     const e = el(id);
     if (L.pos[id]) at(e, ...L.pos[id]); else { at(e, bx, by); bx += e.offsetWidth - 1; }
   }
+  unoverlap();
+}
+// 不重叠：组件长高了（展开更多设置、纹章画出来）或存下的旧位置和新尺寸冲突时，后面的组件往下让；
+// 主线永远不动，拖动中的那块最后排（它挪，别人不动）
+function unoverlap(last) {
+  const all = [...app.querySelectorAll('.aw')];
+  if (!all.length || !globalThis.FocusLayout) return sizeDesk();
+  const rank = e => (e.dataset.id === 'main' ? -1 : e === last ? 1 : 0);
+  const rects = all.sort((a, b) => rank(a) - rank(b) || a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft)
+    .map(e => ({ id: e.dataset.id, x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight, e }));
+  const pos = FocusLayout.resolve(rects);
+  const L = autoLayout();
+  for (const r of rects) {
+    const [x, y] = pos[r.id];
+    if (y !== r.y) { r.e.style.top = y + 'px'; if (L.pos[r.id]) L.pos[r.id] = [x, y]; }
+  }
   sizeDesk();
+}
+// 组件内容变高 / 变矮时（字体晚到、统计数据回来、展开收起）重新避让，窗口跟着变
+let autoRO = null;
+function watchAutoSizes() {
+  autoRO?.disconnect();
+  if (!IS_HUB || preset !== 'auto' || typeof ResizeObserver === 'undefined') return;
+  let pending = false;
+  autoRO = new ResizeObserver(() => { if (pending || adrag) return; pending = true; requestAnimationFrame(() => { pending = false; unoverlap(); fitWindow(); }); });
+  app.querySelectorAll('.aw').forEach(e => autoRO.observe(e));
 }
 // 窗口贴着组件：算出所有组件（和打开的菜单）的外框，窗口就这么大
 function sizeDesk() {
@@ -523,7 +547,7 @@ function bindAutoDrag() {
     const hd = e.target.closest('.wh[data-drag]');
     if (!hd || e.target.closest('button')) return;
     const w = hd.closest('.aw');
-    adrag = { id: w.dataset.id, w, dx: e.clientX - w.offsetLeft, dy: e.clientY - w.offsetTop };
+    adrag = { id: w.dataset.id, w, dx: e.clientX - w.offsetLeft, dy: e.clientY - w.offsetTop, x0: w.offsetLeft, y0: w.offsetTop };
     w.classList.add('dragging'); hd.setPointerCapture?.(e.pointerId); e.preventDefault();
   };
   app.onpointermove = e => {
@@ -545,9 +569,13 @@ function bindAutoDrag() {
   };
   app.onpointerup = () => {
     if (!adrag) return;
-    autoLayout().pos[adrag.id] = [adrag.w.offsetLeft, adrag.w.offsetTop];
-    adrag.w.classList.remove('dragging'); adrag = null;
-    saveAuto(); sizeDesk(); fitWindow();
+    const d = adrag; adrag = null;
+    d.w.classList.remove('dragging');
+    // 只是点了一下标题栏（没拖动）：不把默认位置固定下来，免得以后组件长高时互相压住
+    if (Math.abs(d.w.offsetLeft - d.x0) + Math.abs(d.w.offsetTop - d.y0) < 3) return;
+    unoverlap(d.w); // 松手时压住别人：拖动的这块往下让到空处
+    autoLayout().pos[d.id] = [d.w.offsetLeft, d.w.offsetTop];
+    saveAuto(); fitWindow();
   };
 }
 
@@ -563,6 +591,7 @@ function layoutFromState() {
 function saveLayout() { if (IS_HUB) send({ type: 'setLayout', preset, order: preset === 'auto' ? null : order }).catch(() => {}); }
 function setPreset(p) {
   preset = p; if (p !== 'review') lastFocus = p;
+  menuOpen = false; addOpen = false; // 换视图时收起 ⋯ 菜单（点了菜单里的“回顾”，菜单不该跟到回顾页上）
   if (p === 'auto') editing = false;
   const saved = state.layout?.[p];
   order = Array.isArray(saved) && saved.length ? saved.filter(id => SIZES[id]) : PRESETS[p].slice();
@@ -769,6 +798,7 @@ function bind() {
     }
   };
   app.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset?.in) doStart(); };
+  document.onkeydown = e => { if (e.key === 'Escape' && (menuOpen || addOpen)) { menuOpen = addOpen = false; render(); } }; // Esc 收起 ⋯ 菜单
   bindAutoDrag();
   if (!IS_HUB || !editing) return;
   app.querySelectorAll('.w').forEach(el => {

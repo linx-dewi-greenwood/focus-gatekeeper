@@ -47,6 +47,16 @@ async function step(name, fn) {
     assert.ok(js.includes('if (t && !app.contains(t)) t = null;'), '面板以外的元素不算按钮');
   });
 
+  await step('专注页标题栏也有“专注 / 回顾”切换；换视图时收起 ⋯ 菜单', () => {
+    const js = fs.readFileSync(path.join(__dirname, '../../extension/popup.js'), 'utf8');
+    assert.ok(/data-view=\\?"review\\?">回顾<\/button><\/span><button class=\\?"ib\\?" data-act=\\?"menu/.test(js), '主线组件标题栏里有切换');
+    const sp = js.slice(js.indexOf('function setPreset'), js.indexOf('function setPreset') + 300);
+    assert.ok(sp.includes('menuOpen = false'), 'setPreset 收起菜单');
+    assert.ok(js.includes("e.key === 'Escape' && (menuOpen"), 'Esc 收起菜单');
+    const css = fs.readFileSync(path.join(__dirname, '../../extension/popup.css'), 'utf8');
+    assert.ok(/\.embw canvas \{[^}]*align-self: flex-start;[^}]*aspect-ratio: 1;/.test(css), '回顾页纹章不被 flex 拉高');
+  });
+
   await step('setSeason：保存到状态里，非法值被拒绝', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'focus-theme-'));
     const core = createCore({
