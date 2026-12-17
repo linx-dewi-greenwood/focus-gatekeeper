@@ -106,7 +106,7 @@
       return false;
     } catch { return false; }
   }
-  const normApp = a => String(a || '').toLowerCase().replace(/\.exe$/, '').trim();
+  const normApp = a => String(a || '').toLowerCase().replace(/\.exe\s*$/, '').trim();
   const currentLine = s => (s.detours && s.detours.at(-1)) || s.focus;
   const swapQuota = s => {
     const next = (s.lastSwapAt || 0) + SWAP_WINDOW_MS;

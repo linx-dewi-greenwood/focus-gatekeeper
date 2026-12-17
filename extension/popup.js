@@ -87,7 +87,16 @@ const pick = (t, on, attrs, fs = 13) => `<span class="tok act${on ? ' on' : ''}"
 /* ---------- 抖动纹章：一件事 = 一瓣（出去再回来），按季节有限色点出来 ---------- */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const rgb = h => (h || '#000000').match(/\w\w/g).map(x => parseInt(x, 16));
-function emblem(cv, L, spec) {
+// 余弧没有纸底，用主题墨色压住亮色，保留各主题的强调色和花尖色。
+function arcPalette(t) {
+  const blend = (a, b, weight) => a.map((v, i) => Math.round(v + (b[i] - v) * weight));
+  const ink = rgb(t['emb-ink']), core = rgb(t['emb-core']);
+  return {
+    ink: blend(ink, core, .35), tip: blend(ink, rgb(t['emb-tip']), .65),
+    ring: blend(ink, rgb(t['emb-ring']), .52), core: blend(ink, core, .75)
+  };
+}
+function emblem(cv, L, spec, transparent = false) {
   const c = document.createElement('canvas'); c.width = c.height = L;
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, L, L); g.translate(L / 2, L / 2);
@@ -106,7 +115,10 @@ function emblem(cv, L, spec) {
   const d = g.getImageData(0, 0, L, L).data;
   cv.width = cv.height = L;
   const o = cv.getContext('2d'), out = o.createImageData(L, L), T = theme();
-  const INK = rgb(T['emb-ink']), TIP = rgb(T['emb-tip']), RING = rgb(T['emb-ring']), CORE = rgb(T['emb-core']), PAP = rgb(T.paper);
+  const palette = transparent ? arcPalette(T) : {
+    ink: rgb(T['emb-ink']), tip: rgb(T['emb-tip']), ring: rgb(T['emb-ring']), core: rgb(T['emb-core'])
+  };
+  const { ink: INK, tip: TIP, ring: RING, core: CORE } = palette, PAP = rgb(T.paper);
   for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
     const i = (y * L + x) * 4, on = d[i] / 255 < (BAYER[(y % 4) * 4 + x % 4] + .5) / 16;
     const dx = x - L / 2, dy = y - L / 2, rr = Math.sqrt(dx * dx + dy * dy);
@@ -114,7 +126,7 @@ function emblem(cv, L, spec) {
     if (on && rr > R * .86 && rr < R * 1.22) col = TIP;
     if (spec && spec.length && (Math.abs(rr - L * .455) < .6 || Math.abs(rr - L * .485) < .5 || (Math.abs(rr - L * .47) < .5 && (x + y) % 3 === 0))) col = RING;
     if ((on && rr < L * .05) || (!(spec && spec.length) && rr < 2.2)) col = spec && spec.length ? CORE : INK;
-    out.data.set([...col, 255], i);
+    if (!transparent || col !== PAP) out.data.set([...col, 255], i);
   }
   o.putImageData(out, 0, 0);
 }
@@ -532,12 +544,103 @@ function watchAutoSizes() {
   app.querySelectorAll('.aw').forEach(e => autoRO.observe(e));
 }
 // 窗口贴着组件：算出所有组件（和打开的菜单）的外框，窗口就这么大
+// 纯余弧复用主线时钟。只在内容变化时生成位图，每秒只转动贴图、更新已过的墨点。
+let focusArc = null;
+function positionArc(desk, width, height, rects) {
+  const old = focusArc;
+  const b = FocusLayout.arcPocket(width, height, rects, old?.box);
+  if (!b) { old?.el.remove(); focusArc = null; return; }
+  const flip = old && (old.box.left !== b.left || old.box.top !== b.top);
+  if (!old || flip) {
+    const el = document.createElement('div'), cv = document.createElement('canvas');
+    el.className = 'focus-arc';
+    el.setAttribute('aria-hidden', 'true');
+    el.append(cv);
+    const dots = Array.from({ length: 50 }, () => el.appendChild(document.createElement('i')));
+    desk.prepend(el);
+    focusArc = { el, cv, dots, box: b, previewStart: Date.now() };
+    if (flip) {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        old.el.animate([{ opacity: .24 }, { opacity: 0 }], 260).onfinish = () => old.el.remove();
+        el.animate([{ opacity: 0 }, { opacity: .24 }], 260);
+      } else old.el.remove();
+    }
+  }
+  const a = focusArc;
+  a.box = b;
+  const { x, y, w, h, left, top } = b;
+  Object.assign(a.el.style, { left: x+'px', top: y+'px', width: w+'px', height: h+'px',
+    transform: 'scale(' + (left ? -1 : 1) + ',' + (top ? -1 : 1) + ')' });
+  const narrow = Math.min(w, h) < 100;
+  const R = Math.min(Math.min(w, h) * 1.58, Math.max(w, h) * .90);
+
+  a.cv.style.width = a.cv.style.height = R * 1.84 + 'px';
+  const lo = Math.acos(Math.min(1, (w-9)/R)) + .028;
+  const hi = Math.asin(Math.min(1, (h-9)/R)) - .028;
+  a.dots.forEach((dot, i) => {
+    const t = i / 49, angle = lo + (hi-lo)*t;
+    dot.style.left = (narrow ? (w > h ? 9+(w-18)*t : w/2) : w-R*Math.cos(angle)) + 'px';
+    dot.style.top = (narrow ? (h >= w ? 9+(h-18)*t : h/2) : h-R*Math.sin(angle)) + 'px';
+  });
+  if (a !== old) updateArc(state.focus);
+}
+function updateArc(f) {
+  const a = focusArc;
+  if (!a || !a.el.isConnected) return;
+  const now = Date.now(), day = dayStart(now);
+  if (a.day !== day || a.records !== records || a.season !== state.season) {
+    const spec = petals((records || []).filter(r => r.endedAt >= day));
+    // 首件事尚无历史时只作预览，不向统计写入记录。
+    emblem(a.cv, 300, spec.length ? spec : petals([{ usedMin: f?.timeboxMin || 50 }]), true);
+    a.el.style.color = 'rgb(' + arcPalette(theme()).ink.join(',') + ')';
+    a.day = day; a.records = records; a.season = state.season;
+  }
+  // 未开始时仅慢转预览，刻度不消耗。
+  const total = (f?.timeboxMin || 50) * 60000;
+  const elapsed = f ? Math.max(0, Math.min(total, total - (f.endsAt - now))) : 0;
+  const progress = f ? elapsed / total : (now - a.previewStart) / total;
+  const angle = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : progress * 30;
+  a.cv.style.transform = 'translate(-50%, -50%) rotate(' + (11 + angle) + 'deg)';
+  const faded = Math.floor(50 * elapsed / total);
+  if (a.faded !== faded) {
+    a.dots.forEach((dot, i) => { dot.style.opacity = i < faded ? '.13' : '1'; });
+    a.faded = faded;
+  }
+}
 function sizeDesk() {
   const desk = app.querySelector('.adesk');
   if (!desk) return;
   let w = 0, h = 0;
-  desk.querySelectorAll('.aw, .amenu').forEach(e => { w = Math.max(w, e.offsetLeft + e.offsetWidth); h = Math.max(h, e.offsetTop + e.offsetHeight); });
+  const rects = [...desk.querySelectorAll('.aw, .amenu')].map(e => ({
+    x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight
+  }));
+  for (const r of rects) { w = Math.max(w, r.x + r.w); h = Math.max(h, r.y + r.h); }
   desk.style.width = w + GAP + 'px'; desk.style.height = h + GAP + 'px';
+  if (IS_HUB) refreshArcBounds();
+}
+function refreshArcBounds() {
+  const desk = app.querySelector('.adesk');
+  if (!desk || !IS_HUB || !state) return;
+  // 背景按当前可见区域排布。窗口尺寸仍由组件决定，避免缩放触发反复自动贴合。
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  const rects = [];
+  for (const el of desk.querySelectorAll('.aw, .amenu')) {
+    const b = el.getBoundingClientRect();
+    const x = Math.max(0, b.left), y = Math.max(0, b.top);
+    const w = Math.min(width, b.right) - x, h = Math.min(height, b.bottom) - y;
+    if (w > 0 && h > 0) rects.push({ x, y, w, h });
+  }
+  positionArc(desk, width, height, rects);
+}
+if (IS_HUB) {
+  let queued = false;
+  const followViewport = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; refreshArcBounds(); });
+  };
+  window.addEventListener('resize', followViewport);
+  window.addEventListener('scroll', followViewport, { passive: true });
 }
 // 拖标题栏移动；靠近别的组件 12px 内吸附（贴边、对齐），拖开就拆开
 let adrag = null;
@@ -580,21 +683,18 @@ function bindAutoDrag() {
 }
 
 /* ---------- 视图与画板 ---------- */
-const VIEWS = ['auto', 'focus', 'review'];
 function layoutFromState() {
-  const L = state.layout || {};
   if (!preset) preset = 'auto'; // 每次打开都从渐进组件开始；旧版存下的 focus / simple / mini 画板不再恢复（回顾从 ⋯ 进入）
   if (preset !== 'review') lastFocus = preset;
-  const saved = L[preset];
+  const saved = state.layout?.[preset];
   order = Array.isArray(saved) && saved.length ? saved.filter(id => SIZES[id]) : PRESETS[preset].slice();
 }
 function saveLayout() { if (IS_HUB) send({ type: 'setLayout', preset, order: preset === 'auto' ? null : order }).catch(() => {}); }
 function setPreset(p) {
-  preset = p; if (p !== 'review') lastFocus = p;
+  preset = p;
   menuOpen = false; addOpen = false; // 换视图时收起 ⋯ 菜单（点了菜单里的“回顾”，菜单不该跟到回顾页上）
   if (p === 'auto') editing = false;
-  const saved = state.layout?.[p];
-  order = Array.isArray(saved) && saved.length ? saved.filter(id => SIZES[id]) : PRESETS[p].slice();
+  layoutFromState();
   saveLayout(); refreshAll();
 }
 
@@ -603,6 +703,7 @@ async function load() {
   const r = await send({ type: 'getState' });
   state = r.state || { focus: null, detours: [], suspended: [], parked: [], later: [], nextUp: [] };
   const started = globalThis.FocusOpening?.focusStarted(seenState, state);
+  if (seenState?.focus && seenState.focus.id !== state.focus?.id) records = null;
   seenState = state;
   hubInfo = r.hub || {};
   document.documentElement.dataset.season = state.season || 'b1';
@@ -623,6 +724,7 @@ function menuHtml() {
   </div>`;
 }
 function render(flashAll) {
+  focusArc = null;
   clearInterval(timer);
   document.body.classList.toggle('hub', IS_HUB);
   document.body.classList.toggle('auto', preset === 'auto' || !preset);
@@ -662,11 +764,16 @@ function render(flashAll) {
   if (t && !state.focus && document.activeElement === document.body) t.focus();
 }
 // 中控窗口：简化视图时高度贴着内容，画板时放大
+let lastPanelFit = null;
 function fitWindow() {
   if (!IS_HUB || !window.hubBridge?.panelSize) return;
   requestAnimationFrame(() => {
     const d = app.querySelector('.adesk');
-    window.hubBridge.panelSize(preset === 'auto' && d ? { mode: 'fit', w: d.offsetWidth, h: d.offsetHeight } : { mode: 'board' });
+    const fit = preset === 'auto' && d ? { mode: 'fit', w: d.offsetWidth, h: d.offsetHeight } : null;
+    // 内容外框没变时保留用户手调的窗口大小（例如换主题、刷新面板）。
+    if (fit && lastPanelFit?.w === fit.w && lastPanelFit.h === fit.h) return;
+    lastPanelFit = fit;
+    window.hubBridge.panelSize(fit || { mode: 'board' });
   });
 }
 function addPanel() {
@@ -685,6 +792,7 @@ function drawCanvases() {
   });
 }
 function tick() {
+  if (focusArc && state) updateArc(state.focus);
   const f = state?.focus;
   if (!f) return;
   const left = f.endsAt - Date.now(), done = Math.max(0, Math.min(1, 1 - left / (f.timeboxMin * 60000)));

@@ -156,10 +156,10 @@
   --isle-tag-det: #8a8a8a;
   --isle-tag-det-text: #111111;
   --isle-acc2: #bdbdbd;
-  --emb-ink: #111111;
-  --emb-tip: #8a8a8a;
-  --emb-ring: #8a8a8a;
-  --emb-core: #a8ff1a;
+  --emb-ink: #202020;
+  --emb-tip: #727272;
+  --emb-ring: #848484;
+  --emb-core: #202020;
   --shade: rgba(17 17 17 / .4);
   --orn: 0;
 }

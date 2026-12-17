@@ -7,7 +7,8 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/core.test.js && node test/launcher.test.js && node test/record.test.js && node test/browsers.test.js && node test/observe.test.js && node test/theme.test.js && node test/opening.test.js && node test/levels.test.js && node test/layout.test.js",
+    "test": "node test/core.test.js && node test/launcher.test.js && node test/record.test.js && node test/browsers.test.js && node test/observe.test.js && node test/theme.test.js && node test/opening.test.js && node test/levels.test.js && node test/layout.test.js && node test/layout.property.js && node test/engine.property.js",
+    "test:renderer": "node test/renderer.property.js",
     "dist": "electron-builder --win zip && node build/make-setup.js"
   },
   "dependencies": {

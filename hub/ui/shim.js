@@ -40,7 +40,7 @@
   let sig = null;
   function signature(s) {
     if (!s) return 'none';
-    return JSON.stringify([s.focus?.id, s.focus?.extended, s.focus?.pauseUntil, (s.detours || []).map(d => d.id + d.endsAt),
+    return JSON.stringify([s.season, s.focus?.id, s.focus?.extended, s.focus?.pauseUntil, (s.detours || []).map(d => d.id + d.endsAt),
       (s.suspended || []).length, (s.later || []).length, (s.parked || []).length, (s.nextUp || []).length]);
   }
   function maybeReloadPanel(state) {
